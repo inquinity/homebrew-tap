@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+#
+# Check that this project's copies of the shared release conventions are intact and, when the homebrew-tap
+# checkout is reachable, current. `just lint` and `publish check` run it, so a drifted tree cannot be released.
+#
+#   1. Every synced file must exist, carry its conventions-sha256 line, and match it: a hand edit fails.
+#   2. If the tap is found (--tap DIR, CONVENTIONS_TAP, or ../homebrew-tap), its sync script must also report
+#      this project as current. Without the tap only step 1 runs, which is all a plain clone can do.
+#
+# Usage: scripts/conventions-check [--tap DIR] [--help]
+
+# The full colour palette is declared in every script by convention; not every script uses every colour.
+# shellcheck disable=SC2034
+set -euo pipefail
+
+# Define color codes for terminal output
+COLOR_GREEN="\e[32m"         # Used for success messages and instructions
+COLOR_RED="\e[31m"           # Used for error messages and warnings
+COLOR_YELLOW="\e[33m"        # Used for help text, lists, and informational content
+COLOR_MAGENTA="\e[35m"       # Available for general use
+COLOR_CYAN="\e[36m"          # Available for general use
+COLOR_BLUE="\e[34m"          # Available for general use; does not show on screen well
+COLOR_BRIGHTYELLOW="\e[93m"  # Used for highlighting important actions and status
+COLOR_RESET="\e[0m"          # Used to reset color formatting
+
+print_colored() {
+    local color=$1
+    local message=$2
+    printf "%b%s%b\n" "$color" "$message" "$COLOR_RESET"
+}
+
+repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+marker_label="conventions-sha256"
+# Every file the tap syncs into a project (the tap's own tests keep this list equal to its manifest).
+synced_files="docs/RELEASING.md scripts/ver scripts/build-num scripts/build-id scripts/bump-version.sh scripts/compose-release-notes.sh scripts/conventions-check"
+tap_directory="${CONVENTIONS_TAP:-}"
+problems=0
+
+usage() {
+    print_colored "$COLOR_YELLOW" "Usage: scripts/conventions-check [--tap DIR] [--help]"
+}
+
+while (($# > 0)); do
+    case "$1" in
+        --tap) tap_directory="${2:?--tap needs a folder}"; shift 2 ;;
+        -h|--help) usage; exit 0 ;;
+        *) usage >&2; exit 2 ;;
+    esac
+done
+
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+
+for relative_path in $synced_files; do
+    file_path="${repository_root}/${relative_path}"
+    if [[ ! -f "$file_path" ]]; then
+        print_colored "$COLOR_RED" "missing  ${relative_path}"
+        problems=$((problems + 1))
+        continue
+    fi
+    embedded="$(tail -n 1 "$file_path" | sed -n "s/.*${marker_label}: \([0-9a-f]\{64\}\).*/\1/p")"
+    if [[ -z "$embedded" ]]; then
+        print_colored "$COLOR_RED" "unmarked ${relative_path}: no ${marker_label} line"
+        problems=$((problems + 1))
+        continue
+    fi
+    sed '$d' "$file_path" >"${scratch}/body"
+    actual="$(shasum -a 256 "${scratch}/body" | awk '{print $1}')"
+    if [[ "$actual" != "$embedded" ]]; then
+        print_colored "$COLOR_RED" "edited   ${relative_path}: changed by hand; change the tap's copy and sync"
+        problems=$((problems + 1))
+    fi
+done
+
+if [[ -z "$tap_directory" && -d "${repository_root}/../homebrew-tap" ]]; then
+    tap_directory="${repository_root}/../homebrew-tap"
+fi
+if [[ -n "$tap_directory" && -x "${tap_directory}/scripts/sync-conventions.sh" ]]; then
+    if ! "${tap_directory}/scripts/sync-conventions.sh" --check --quiet --project-dir "$repository_root"; then
+        problems=$((problems + 1))
+    fi
+else
+    print_colored "$COLOR_YELLOW" "homebrew-tap not found: checked the copies against their own hashes only"
+fi
+
+if ((problems > 0)); then
+    print_colored "$COLOR_RED" "conventions-check: ${problems} problem(s)"
+    exit 1
+fi
+print_colored "$COLOR_GREEN" "conventions are intact"

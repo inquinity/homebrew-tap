@@ -43,19 +43,21 @@ dry_run=false
 force=false
 quiet=false
 selected_projects=""
+project_directory=""
 scratch_directory=""
 drift_count=0
 refused_count=0
 changed_count=0
 
 usage() {
-    print_colored "$COLOR_YELLOW" "Usage: scripts/sync-conventions.sh [--check] [--dry-run] [--force] [--quiet] [--project NAME]... [--help]"
+    print_colored "$COLOR_YELLOW" "Usage: scripts/sync-conventions.sh [--check] [--dry-run] [--force] [--quiet] [--project NAME]... [--project-dir DIR] [--help]"
     print_colored "$COLOR_YELLOW" "  (no option)       copy each manifest file into each project, with its conventions-sha256 line"
     print_colored "$COLOR_YELLOW" "  --check           write nothing; report copies that are missing, behind or edited; exit 1 on drift"
     print_colored "$COLOR_YELLOW" "  -n, --dry-run     show what a sync would write, and write nothing"
     print_colored "$COLOR_YELLOW" "  --force           overwrite a copy that has uncommitted hand edits (by default it is left alone)"
     print_colored "$COLOR_YELLOW" "  --quiet           print only drift and problems"
     print_colored "$COLOR_YELLOW" "  --project NAME    limit to one project (repeatable)"
+    print_colored "$COLOR_YELLOW" "  --project-dir DIR sync or check one project folder, wherever it is (a worktree, for example)"
     print_colored "$COLOR_YELLOW" "Projects are looked for in ${projects_root} (override with CONVENTIONS_ROOT)."
 }
 
@@ -94,6 +96,9 @@ marker_line() {
 # Write the full expected copy of a source file (its content, ending in a newline, then the marker) to a path.
 render_expected() {
     local source_path=$1 destination=$2 output_path=$3 digest
+    # Remove first: cp onto an existing file keeps that file's mode, and the copy must take the source's
+    # (a script stays executable).
+    rm -f "$output_path"
     cp "$source_path" "$output_path"
     if [[ -n "$(tail -c 1 "$output_path")" ]]; then
         printf '\n' >> "$output_path"
@@ -157,6 +162,12 @@ sync_one_file() {
         state="$(classify_copy "$destination_path" "$expected_path")"
     fi
 
+    # Content can match while a script lost its executable bit.
+    if [[ "$state" == "current" && -f "$destination_path" ]] \
+        && [[ -x "$source_path" && ! -x "$destination_path" ]]; then
+        state="mode"
+    fi
+
     if [[ "$state" == "current" ]]; then
         say "$COLOR_GREEN" "  ok       ${label}"
         return
@@ -180,7 +191,7 @@ sync_one_file() {
         print_colored "$COLOR_BRIGHTYELLOW" "  would write (${state})  ${label}"
     else
         mkdir -p "$(dirname "$destination_path")"
-        # Copy beside the destination, then rename, so a failure never leaves a half-written file.
+        # Copy beside the destination (the copy keeps the source's executable bit), then rename, so a failure never leaves a half-written file.
         cp "$expected_path" "${destination_path}.sync-tmp"
         mv "${destination_path}.sync-tmp" "$destination_path"
         print_colored "$COLOR_BRIGHTYELLOW" "  wrote (${state})  ${label}"
@@ -196,6 +207,7 @@ while (($# > 0)); do
         -n|--dry-run) dry_run=true; shift ;;
         --force) force=true; shift ;;
         --quiet) quiet=true; shift ;;
+        --project-dir) project_directory="${2:?--project-dir needs a folder}"; shift 2 ;;
         --project) selected_projects="${selected_projects} ${2:?--project needs a name}"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) usage >&2; die "unknown option: $1" 2 ;;
@@ -210,19 +222,32 @@ scratch_directory="$(mktemp -d)"
 # --- Main ------------------------------------------------------------------------------------------
 
 projects_seen=0
-while IFS= read -r project_name; do
-    project_is_selected "$project_name" || continue
-    project_path="${projects_root}/${project_name}"
-    if [[ ! -d "$project_path" ]]; then
-        print_colored "$COLOR_YELLOW" "skipped ${project_name}: no folder at ${project_path}"
-        continue
-    fi
+
+# Sync or check every manifest file for one project.
+process_project() {
+    local project_name=$1 project_path=$2 source_relative destination_relative
     projects_seen=$((projects_seen + 1))
     say "$COLOR_CYAN" "${project_name}"
     while read -r source_relative destination_relative; do
         sync_one_file "$project_name" "$project_path" "$source_relative" "$destination_relative"
     done < <(list_lines "$manifest_file")
-done < <(list_lines "$projects_file")
+}
+
+if [[ -n "$project_directory" ]]; then
+    [[ -d "$project_directory" ]] || die "no folder at ${project_directory}"
+    project_directory="$(cd "$project_directory" && pwd)"
+    process_project "$(basename "$project_directory")" "$project_directory"
+else
+    while IFS= read -r project_name; do
+        project_is_selected "$project_name" || continue
+        project_path="${projects_root}/${project_name}"
+        if [[ ! -d "$project_path" ]]; then
+            print_colored "$COLOR_YELLOW" "skipped ${project_name}: no folder at ${project_path}"
+            continue
+        fi
+        process_project "$project_name" "$project_path"
+    done < <(list_lines "$projects_file")
+fi
 
 ((projects_seen > 0)) || die "no project folder was found under ${projects_root}"
 

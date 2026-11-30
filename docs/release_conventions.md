@@ -35,8 +35,10 @@ The rules below are the same everywhere. Only these facts differ.
 - **Build number** is one integer that only goes up and is **never reset**, not even when the
   version changes. Only `just release` bumps it, in the release commit.
 - **Dev builds** (anything not made by `just release`) use `<last release build>.<n>`, for
-  example `69.3`. `n` counts local builds in a git-ignored file under `build.noindex/` and restarts
-  when a release changes the base, so the combined number never repeats, in any checkout.
+  example `69.3`. `n` counts dev builds in the git common directory (`.git/`), so every worktree of
+  one clone shares it, it is never tracked, and `just clean` does not reset it. It restarts when a
+  release changes the base, so within a clone the combined number never repeats. Two clones count
+  separately; the commit shown beside a dev build tells them apart.
 - **Source of truth** is `Version.xcconfig` at the repository root:
 
   ```
@@ -159,7 +161,12 @@ what to expect.
 ## Keeping the copies in step
 
 - This file and these helpers are copied unchanged into each project: `docs/RELEASING.md` (this
-  file), `scripts/ver`, `scripts/build-num`, `scripts/build-id`.
+  file), `scripts/ver`, `scripts/build-num`, `scripts/build-id` (the display pattern above),
+  `scripts/bump-version.sh` (`just bump`, the release build number and the `record` stage),
+  `scripts/compose-release-notes.sh` (the justfile passes the app's name with `--name`) and
+  `scripts/conventions-check` (the hash check `just lint` and `publish check` run).
+- The helpers are tested in this repository: run `tests/helpers-test.sh` after changing any of them
+  or the sync script.
 - `scripts/sync-conventions.sh` in this repository copies them out; with `--check` it reports
   drift and writes nothing.
 - Each copy ends with a `conventions-sha256` line over its own content, so a local edit is

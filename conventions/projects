@@ -1,6 +1,10 @@
 # Projects that carry the synced files: one folder name per line, found beside this repository
 # (override the parent folder with CONVENTIONS_ROOT).
-desktop-name-manager
-belvedere
+#
+# A project joins this list when its alignment work starts, not before: it already has scripts with these
+# names (ver, build-num, bump-version.sh, compose-release-notes.sh) that behave differently, and a sync would
+# overwrite them before its justfile and release script were changed to match.
 sidebar-icons
-yatu
+#desktop-name-manager
+#belvedere
+#yatu

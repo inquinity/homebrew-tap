@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+#
+# Print how a build identifies itself, in the one pattern every project uses:
+#   release build   0.5.1 build 69
+#   dev build       0.5.1 build 69.3 · 1a2b3c4+      (+ means uncommitted changes)
+# 69 is the release build number (Version.xcconfig). A dev build adds a counter after the dot, so it sorts
+# after the release it was built on and can never collide with a real build number. The counter lives in the
+# git common directory, so every worktree of one clone shares it and it survives `just clean`; it restarts
+# when the release build number changes. Two clones count separately, which the commit tells apart.
+#
+# Usage: scripts/build-id [--release] [--bump] [--number | --commit] [--help]
+#   --release  a release build: no counter and no commit
+#   --bump     count this dev build first (each build the justfile starts does this)
+#   --number   print only the build number: 69 for a release build, 69.3 for a dev build (CFBundleVersion)
+#   --commit   print only the commit, with + if there are uncommitted changes
+
+# The full colour palette is declared in every script by convention; not every script uses every colour.
+# shellcheck disable=SC2034
+set -euo pipefail
+
+# Define color codes for terminal output
+COLOR_GREEN="\e[32m"         # Used for success messages and instructions
+COLOR_RED="\e[31m"           # Used for error messages and warnings
+COLOR_YELLOW="\e[33m"        # Used for help text, lists, and informational content
+COLOR_MAGENTA="\e[35m"       # Available for general use
+COLOR_CYAN="\e[36m"          # Available for general use
+COLOR_BLUE="\e[34m"          # Available for general use; does not show on screen well
+COLOR_BRIGHTYELLOW="\e[93m"  # Used for highlighting important actions and status
+COLOR_RESET="\e[0m"          # Used to reset color formatting
+
+# Messages go to standard error: standard output carries only the id, which callers capture.
+print_colored() {
+    local color=$1
+    local message=$2
+    printf "%b%s%b\n" "$color" "$message" "$COLOR_RESET" >&2
+}
+
+repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+release=false
+bump=false
+form="full"
+
+usage() {
+    print_colored "$COLOR_YELLOW" "Usage: scripts/build-id [--release] [--bump] [--number | --commit] [--help]"
+    print_colored "$COLOR_YELLOW" "Prints \"<version> build <n>\" for a release, \"<version> build <n>.<k> · <commit>[+]\" for a dev build."
+}
+
+die() {
+    print_colored "$COLOR_RED" "build-id: $1"
+    exit 1
+}
+
+while (($# > 0)); do
+    case "$1" in
+        --release) release=true; shift ;;
+        --bump) bump=true; shift ;;
+        --number) form="number"; shift ;;
+        --commit) form="commit"; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) usage; die "unknown option: $1" ;;
+    esac
+done
+[[ "$release" == false || "$bump" == false ]] || die "--bump counts dev builds; a release build has no counter"
+
+version="$("${repository_root}/scripts/ver")"
+build="$("${repository_root}/scripts/build-num")"
+[[ "$build" =~ ^[0-9]+$ ]] || die "CURRENT_PROJECT_VERSION is not a number: ${build}"
+
+# The commit and whether tracked files have uncommitted changes; empty outside a git repository.
+commit_label() {
+    local short
+    short="$(git -C "$repository_root" rev-parse --short=7 HEAD 2>/dev/null)" || return 0
+    if [[ -n "$(git -C "$repository_root" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then
+        short="${short}+"
+    fi
+    printf '%s' "$short"
+}
+
+# Where the dev counter lives: shared by every worktree of this clone, never tracked.
+counter_directory="$(git -C "$repository_root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null \
+    || printf '%s' "${repository_root}/build.noindex")"
+counter_file="${counter_directory}/dev-build-count"
+
+# The counter is "<release build> <n>"; a different release build means a fresh count.
+read_counter() {
+    local stored_build stored_count
+    if [[ -f "$counter_file" ]] && read -r stored_build stored_count <"$counter_file" \
+        && [[ "$stored_build" == "$build" && "$stored_count" =~ ^[0-9]+$ ]]; then
+        printf '%s' "$stored_count"
+    else
+        printf '0'
+    fi
+}
+
+# One count at a time: two builds started together must not both read k and write k + 1. mkdir is atomic.
+count_one_build() {
+    local lock_directory="${counter_file}.lock" attempts=0 count
+    mkdir -p "$counter_directory"
+    until mkdir "$lock_directory" 2>/dev/null; do
+        attempts=$((attempts + 1))
+        ((attempts <= 100)) || die "${lock_directory} has been held for 10 seconds; remove it if no build is running"
+        sleep 0.1
+    done
+    count=$(( $(read_counter) + 1 ))
+    printf '%s %s\n' "$build" "$count" >"${counter_file}.tmp"
+    mv "${counter_file}.tmp" "$counter_file"
+    rmdir "$lock_directory"
+}
+
+if [[ "$bump" == true ]]; then
+    count_one_build
+fi
+
+if [[ "$release" == true ]]; then
+    build_number="$build"
+else
+    build_number="${build}.$(read_counter)"
+fi
+
+case "$form" in
+    number) printf '%s\n' "$build_number" ;;
+    commit) printf '%s\n' "$(commit_label)" ;;
+    full)
+        id="${version} build ${build_number}"
+        if [[ "$release" == false ]]; then
+            commit="$(commit_label)"
+            [[ -z "$commit" ]] || id="${id} · ${commit}"
+        fi
+        printf '%s\n' "$id"
+        ;;
+esac

@@ -1,4 +1,10 @@
 # Files copied unchanged from this repository into every project: <source in this repo> <destination in the project>.
-# scripts/sync-conventions.sh reads this; add a line here to start syncing another file. The helper scripts
-# (ver, build-num, build-id) join this list once they are written.
+# scripts/sync-conventions.sh reads this; add a line here to start syncing another file. Keep
+# synced_files in conventions/scripts/conventions-check equal to the destinations below (tests/helpers-test.sh checks).
 docs/release_conventions.md docs/RELEASING.md
+conventions/scripts/ver scripts/ver
+conventions/scripts/build-num scripts/build-num
+conventions/scripts/build-id scripts/build-id
+conventions/scripts/bump-version.sh scripts/bump-version.sh
+conventions/scripts/compose-release-notes.sh scripts/compose-release-notes.sh
+conventions/scripts/conventions-check scripts/conventions-check
