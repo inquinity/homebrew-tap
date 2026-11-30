@@ -1,0 +1,153 @@
+# Release conventions
+
+How inquinity's macOS apps are versioned, built, released and documented. This file is
+canonical here, in `inquinity/homebrew-tap`. Each app carries a verbatim copy at
+`docs/RELEASING.md` (see [Keeping the copies in step](#keeping-the-copies-in-step)); a project's
+`CLAUDE.md` pulls that copy in with `@docs/RELEASING.md`. **Never edit the copy: change this file,
+then sync.**
+
+Applies to: desktop-name-manager (dnm), belvedere, sidebar-icons, yatu.
+
+## Per-project values
+
+The rules below are the same everywhere. Only these facts differ.
+
+| | dnm | belvedere | sidebar-icons | yatu |
+|---|---|---|---|---|
+| Repository | `inquinity/desktop-name-manager` | `inquinity/belvedere` | `inquinity/sidebar-icons` | `inquinity/yatu` |
+| Cask | `desktop-name-manager` | `belvedere` | `sidebar-icons` | `yatu` |
+| Built with | SwiftPM + `scripts/make-app.sh` | Xcode project | Xcode project | SwiftPM + `scripts/build.sh` |
+| Artifact | `dist/<Name>-<v>.zip` | `dist/<Name>-<v>.dmg` | `dist/<Name>-<v>.zip` | `dist/<Name>-<v>.dmg` |
+
+## Versions and build numbers
+
+- **Version** is `MAJOR.MINOR.REVISION` (semantic versioning), and `Version.xcconfig` always holds
+  the **target**: the version the next release will have. Builds show it, so after 1.2.4 ships,
+  development builds say 1.2.5.
+  - The `record` stage, the last step of a release, commits the next revision
+    (`chore: start 1.2.5`). The build number is unchanged.
+  - When scope grows, `just bump minor` or `just bump major` raises the target. It is computed
+    from the **latest release tag**, not from the current target, so at 1.2.5 `bump minor` gives
+    1.3.0, repeating it changes nothing, and a later `bump major` gives 2.0.0.
+  - The target only goes up. `major` is for a breaking change, `minor` for a new capability,
+    `revision` for fixes only; the segment is settled by `bump` as scope becomes clear, and
+    `just release` releases whatever the file holds.
+- **Build number** is one integer that only goes up and is **never reset**, not even when the
+  version changes. Only `just release` bumps it, in the release commit.
+- **Dev builds** (anything not made by `just release`) use `<last release build>.<n>`, for
+  example `69.3`. `n` counts local builds in a git-ignored file under `build.noindex/` and restarts
+  when a release changes the base, so the combined number never repeats, in any checkout.
+- **Source of truth** is `Version.xcconfig` at the repository root:
+
+  ```
+  MARKETING_VERSION = 0.5.1
+  CURRENT_PROJECT_VERSION = 69
+  ```
+
+  `scripts/ver` prints the version and `scripts/build-num` prints the build number. Nothing else
+  stores either: no `VERSION` file, no value in a `.pbxproj`, no copy in docs.
+- **Display** is `a.b.c build d`, always with the word `build`. A release shows `0.5.1 build 69`; a
+  dev build shows `0.5.1 build 69.3 · 1a2b3c4+`, where `+` means uncommitted changes. Never
+  `a.b.c (d)`. Dev builds must show the build number. Release builds may, and do: the CLI's
+  `--version`, the About box, and `just version`.
+- **Info.plist:** `CFBundleShortVersionString` is `a.b.c`; `CFBundleVersion` is the build number
+  (`69` or `69.3`). The binary carries the commit it was built from.
+
+## Layout and tasks
+
+- **`scripts/`** holds every script the project authors. **`dist/`** holds finished artifacts and
+  **`build.noindex/`** holds build output and scratch; both are git-ignored, and
+  `.noindex` keeps Spotlight and Time Machine out. Nothing builds into `.build/` or `build/`.
+- **`justfile`** is the one interface; every recipe also works by calling its script directly.
+  Every project provides:
+
+  | Recipe | Does |
+  |---|---|
+  | `just build` | dev build, stamped with the build id |
+  | `just test` | unit and script tests |
+  | `just lint` | shellcheck every script |
+  | `just dead-code` | unused-code scan (tool pending, see [Open](#open)) |
+  | `just version` | print `a.b.c build d` |
+  | `just clean` | remove build output; keeps `dist/` |
+  | `just notes` | preview the composed release notes |
+  | `just bump <minor\|major>` | raise the target version above the latest release (above) |
+  | `just release` | prepare a release of the target version (below) |
+  | `just publish [stage] [--go]` | run release stages (below) |
+
+- **Scripts:** bash, `set -euo pipefail`, repository-relative, `--help`, shellcheck-clean. Anything
+  that changes something outside the machine is a **dry run unless `--go`** is passed.
+
+## Release notes
+
+- Notes accumulate in `docs/release-notes/UNRELEASED.md`, **in the same commit as the change** a
+  reader would notice. Reader value only: no internal housekeeping, no declined work.
+- There is no `CHANGELOG.md`. The record is one file per version, `docs/release-notes/<v>.md`; it
+  is also the GitHub Release body.
+- `just release` refuses to start if the notes will not compose, moves `UNRELEASED.md` to `<v>.md`,
+  and resets the stub.
+
+## Releasing
+
+1. **`just release`** requires a clean tree, composable notes, and a target version above the
+   latest `v*` tag. It bumps the build number, composes the notes, makes the commit `Release <v> build <n>` (that exact
+   subject), makes the signed annotated tag `v<v>`, then dry-runs the checks. It builds and
+   pushes nothing.
+2. **`just publish <stage>`** runs one stage, in order; each is safe to re-run:
+
+   | Stage | Does | Needs `--go` |
+   |---|---|---|
+   | `check` | clean tree, signed tag on HEAD, version matches, tests, lint, dead-code scan, notes exist | |
+   | `build` | release build **from the tagged commit**; signature, entitlement and no-path-leak checks; artifact and SHA-256 | |
+   | `notarize` | submit to Apple, wait, staple | |
+   | `verify` | open a quarantined copy as another Mac would; Gatekeeper accepts it | |
+   | `push` | push `main` and the tag; refuses a tag that fails `git tag -v` | yes |
+   | `draft` | create the GitHub Release as a draft, artifact attached | yes |
+   | `publish` | make the draft public | yes |
+   | `cask` | bump the cask in the tap, test it, commit `<cask> <v>` | yes |
+   | `record` | commit the next revision as the new target (`chore: start <next>`) | |
+
+3. **Rules that stand behind the stages:**
+   - The artifact must be built from the commit being tagged; the build id in the binary is
+     compared to `HEAD`.
+   - Every `gh` call pins `--repo` and `--verify-tag`. Nothing is inferred from remotes.
+   - The cask's `sha256` comes from the asset **downloaded back from the release**, never from the
+     local file: re-notarizing changes it.
+   - Pushing the tap is a separate, explicit approval from publishing the release.
+   - Never build, notarize or publish without an explicit go-ahead.
+   - `check` warns, and does not fail, when the notes mark a breaking change but the target is
+     only a revision, or when a `minor` target holds only fixes.
+4. **Credentials** come from the environment or the git-ignored `Secrets.xcconfig`
+   (`SIGNING_IDENTITY`, `NOTARY_PROFILE`), and are never printed or logged. Scripts refuse to run
+   with xtrace. No secret is committed.
+
+## Commits and tags
+
+- Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `release:`); imperative
+  mood; subject 72 characters or fewer. The one fixed form is the release commit above.
+- Every commit and every tag is **signed** (SSH, from the maintainer's git config). Anything that
+  recreates commits drops signatures unless told not to: pass `-S`, then check that
+  `git log --format=%G?` shows only `G`. History that predates this rule is never rewritten.
+- Never rebase a published branch. Work on a branch and merge.
+- Public repositories: refer to other projects' issues by full URL, never a bare `#123`.
+
+## Documentation is part of the change
+
+If a change makes a documented claim false, correcting it is part of that change, in the same
+commit: README, samples, the manual-test checklist, release notes, and comments that tell a reader
+what to expect.
+
+## Keeping the copies in step
+
+- This file and these helpers are copied unchanged into each project: `docs/RELEASING.md` (this
+  file), `scripts/ver`, `scripts/build-num`, `scripts/build-id`.
+- `scripts/sync-conventions.sh` in this repository copies them out; with `--check` it reports
+  drift and writes nothing.
+- Each copy ends with a `conventions-sha256` line over its own content, so a local edit is
+  detectable without this repository present.
+
+## Open
+
+- **Dead-code tool:** `just dead-code` runs Periphery today. A separate session is evaluating
+  outskirt as a replacement; this section changes when that result is merged.
+- **Merge commits:** Belvedere's `Fork:` / `Sync:` merge prefixes conflict with Conventional
+  Commits above. Proposed: retire them going forward, as Yatu did.

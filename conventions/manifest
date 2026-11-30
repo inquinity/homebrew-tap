@@ -1,0 +1,4 @@
+# Files copied unchanged from this repository into every project: <source in this repo> <destination in the project>.
+# scripts/sync-conventions.sh reads this; add a line here to start syncing another file. The helper scripts
+# (ver, build-num, build-id) join this list once they are written.
+docs/release_conventions.md docs/RELEASING.md

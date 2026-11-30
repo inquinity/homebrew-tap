@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+#
+# After a commit here, warn when it changed a file that is synced into the projects and they are now behind.
+# Never blocks or fails a commit. One-time setup per clone:  git config core.hooksPath .githooks
+
+repository_root="$(git rev-parse --show-toplevel)"
+changed_files="$(git diff-tree --no-commit-id --name-only -r HEAD)"
+
+# Which paths matter: the manifest, the project list, and every source the manifest names.
+watched_paths="conventions/manifest conventions/projects $(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "${repository_root}/conventions/manifest" 2>/dev/null | awk '{print $1}')"
+
+touched=false
+for watched in $watched_paths; do
+    if grep -qxF "$watched" <<<"$changed_files"; then
+        touched=true
+    fi
+done
+
+if [[ "$touched" == true ]]; then
+    if ! "${repository_root}/scripts/sync-conventions.sh" --check --quiet; then
+        printf '\nThe projects are behind this commit. Sync them: scripts/sync-conventions.sh\n\n' >&2
+    fi
+fi
+exit 0
