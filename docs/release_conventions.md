@@ -76,7 +76,9 @@ The rules below are the same everywhere. Only these facts differ.
   | `just release` | prepare a release of the target version (below) |
   | `just publish [stage] [--go]` | run release stages (below) |
 
-- **Scripts:** bash, `set -euo pipefail`, repository-relative, `--help`, shellcheck-clean. Anything
+- **Scripts:** bash, `set -euo pipefail`, repository-relative, `--help`, shellcheck-clean (a
+  `.shellcheckrc` may disable a check project-wide, with a comment saying why; the colour palette every
+  script declares needs `SC2034` off). Anything
   that changes something outside the machine is a **dry run unless `--go`** is passed.
 
 ## Release notes
@@ -125,7 +127,9 @@ The rules below are the same everywhere. Only these facts differ.
 ## Dead code
 
 - The tool is **[outskirts](https://github.com/tiny-earth-moon/outskirts)**, a fork of Periphery;
-  Periphery is no longer used. It is a Homebrew-installed prerequisite, like `just`.
+  Periphery is no longer used. It is a Homebrew-installed prerequisite, like `just`
+  (`brew install tiny-earth-moon/tap/outskirts`). Every scan passes `--disable-update-check`, so it makes
+  no network call.
 - **Config** is `.outskirts.yml` at the repository root (outskirts also reads a `.periphery.yml`, but
   projects are migrated to the new name). Check it with `outskirts config check`. Project-specific
   choices, such as `retain_objc_accessible` or `retain_files`, stay there with a comment saying why.
@@ -134,7 +138,12 @@ The rules below are the same everywhere. Only these facts differ.
   reviewed; a **new** one fails `just dead-code` and is investigated like a failing test. When a
   finding goes away, prune it with `--prune-baseline`.
 - **`just dead-code`** runs a scan with `--strict` and the baseline; build output stays in
-  `build.noindex/`. It is a `publish check` gate and must stay clean.
+  `build.noindex/`. It is a `publish check` gate and must stay clean. A SwiftPM project lets outskirts
+  build (`--build-system native --scratch-path build.noindex`); an Xcode project is built by the script
+  into `build.noindex/DerivedData-scan` and scanned with `--skip-build --index-store-path`.
+- A finding that is a false positive and belongs to one declaration may instead carry an
+  `// outskirts:ignore - <reason>` comment on that declaration; the reason sits next to the code. Use the
+  baseline for everything else.
 - **Notes** on why a finding is accepted live in `docs/dead-code-notes.md`, in prose and dated, not
   in the baseline file. Add a note when you baseline a finding that is not obviously a false
   positive, and keep it when the finding goes away if the reasoning is still useful.
@@ -171,6 +180,17 @@ what to expect.
   drift and writes nothing.
 - Each copy ends with a `conventions-sha256` line over its own content, so a local edit is
   detectable without this repository present.
+
+## Project differences
+
+The rules are the same everywhere; these are the places a project's stage list or layout differs.
+
+- **dnm** has a `reinstall` stage after `cask` (it puts the cask back on this Mac) and a gate record per
+  release in `specs/005-packaging-and-release/releases/`, which `record` appends to.
+- **yatu** builds with `scripts/build.sh`, and its `notarize` stage runs `scripts/notarize.sh` and then
+  `scripts/package.sh` (the DMG and `SHA256SUMS`), so one stage covers the app and the image.
+- **sidebar-icons** is an Xcode project: dev builds pass `CURRENT_PROJECT_VERSION` and `SI_BUILD_COMMIT` on the
+  command line, so `Version.xcconfig` is never edited by a build.
 
 ## Open
 

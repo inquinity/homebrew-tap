@@ -5,6 +5,6 @@
 # names (ver, build-num, bump-version.sh, compose-release-notes.sh) that behave differently, and a sync would
 # overwrite them before its justfile and release script were changed to match.
 sidebar-icons
-#desktop-name-manager
+desktop-name-manager
 #belvedere
-#yatu
+yatu
