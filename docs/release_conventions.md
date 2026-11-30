@@ -66,7 +66,7 @@ The rules below are the same everywhere. Only these facts differ.
   | `just build` | dev build, stamped with the build id |
   | `just test` | unit and script tests |
   | `just lint` | shellcheck every script |
-  | `just dead-code` | unused-code scan (tool pending, see [Open](#open)) |
+  | `just dead-code` | unused-code scan with outskirts (see [Dead code](#dead-code)) |
   | `just version` | print `a.b.c build d` |
   | `just clean` | remove build output; keeps `dist/` |
   | `just notes` | preview the composed release notes |
@@ -96,7 +96,7 @@ The rules below are the same everywhere. Only these facts differ.
 
    | Stage | Does | Needs `--go` |
    |---|---|---|
-   | `check` | clean tree, signed tag on HEAD, version matches, tests, lint, dead-code scan, notes exist | |
+   | `check` | clean tree, signed tag on HEAD, version matches, tests, lint, dead-code scan, conventions current, notes exist | |
    | `build` | release build **from the tagged commit**; signature, entitlement and no-path-leak checks; artifact and SHA-256 | |
    | `notarize` | submit to Apple, wait, staple | |
    | `verify` | open a quarantined copy as another Mac would; Gatekeeper accepts it | |
@@ -119,6 +119,26 @@ The rules below are the same everywhere. Only these facts differ.
 4. **Credentials** come from the environment or the git-ignored `Secrets.xcconfig`
    (`SIGNING_IDENTITY`, `NOTARY_PROFILE`), and are never printed or logged. Scripts refuse to run
    with xtrace. No secret is committed.
+
+## Dead code
+
+- The tool is **[outskirts](https://github.com/tiny-earth-moon/outskirts)**, a fork of Periphery;
+  Periphery is no longer used. It is a Homebrew-installed prerequisite, like `just`.
+- **Config** is `.outskirts.yml` at the repository root (outskirts also reads a `.periphery.yml`, but
+  projects are migrated to the new name). Check it with `outskirts config check`. Project-specific
+  choices, such as `retain_objc_accessible` or `retain_files`, stay there with a comment saying why.
+- **Baseline** is `docs/dead-code-baseline.txt`, written and read by outskirts itself
+  (`--write-baseline`, `--baseline`), not edited by hand. A finding in the baseline is known and
+  reviewed; a **new** one fails `just dead-code` and is investigated like a failing test. When a
+  finding goes away, prune it with `--prune-baseline`.
+- **`just dead-code`** runs a scan with `--strict` and the baseline; build output stays in
+  `build.noindex/`. It is a `publish check` gate and must stay clean.
+- **Notes** on why a finding is accepted live in `docs/dead-code-notes.md`, in prose and dated, not
+  in the baseline file. Add a note when you baseline a finding that is not obviously a false
+  positive, and keep it when the finding goes away if the reasoning is still useful.
+- outskirts also reports unused imports, unused parameters and unused String Catalog keys, which
+  Periphery did not; each project's first scan is triaged once, and what is accepted goes in the
+  baseline.
 
 ## Commits and tags
 
@@ -147,7 +167,5 @@ what to expect.
 
 ## Open
 
-- **Dead-code tool:** `just dead-code` runs Periphery today. A separate session is evaluating
-  outskirt as a replacement; this section changes when that result is merged.
 - **Merge commits:** Belvedere's `Fork:` / `Sync:` merge prefixes conflict with Conventional
   Commits above. Proposed: retire them going forward, as Yatu did.
