@@ -189,6 +189,10 @@ The rules are the same everywhere; these are the places a project's stage list o
   release in `specs/005-packaging-and-release/releases/`, which `record` appends to.
 - **yatu** builds with `scripts/build.sh`, and its `notarize` stage runs `scripts/notarize.sh` and then
   `scripts/package.sh` (the DMG and `SHA256SUMS`), so one stage covers the app and the image.
+- **belvedere** keeps its scripts in `scripts/` beside upstream's tooling (`bench/`, `bundle-*.py`, `editor-bundle/`, ...)
+  because it syncs from upstream by cherry-picking; our file names must not reuse upstream's, and a clash shows up
+  as a conflict. Its `build` stage runs `scripts/build.sh --release`, which also notarizes and staples the app and the
+  DMG, so `notarize` only checks the tickets. Its merge commits keep their `Fork:` / `Sync:` prefixes (see Open).
 - **sidebar-icons** is an Xcode project: dev builds pass `CURRENT_PROJECT_VERSION` and `SI_BUILD_COMMIT` on the
   command line, so `Version.xcconfig` is never edited by a build.
 

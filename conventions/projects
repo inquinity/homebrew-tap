@@ -6,5 +6,5 @@
 # overwrite them before its justfile and release script were changed to match.
 sidebar-icons
 desktop-name-manager
-#belvedere
+belvedere
 yatu
