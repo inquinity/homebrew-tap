@@ -138,6 +138,7 @@ mkdir -p "${project}/docs/release-notes"
 compose="${project}/scripts/compose-release-notes.sh"
 "$compose" --stub >"${project}/docs/release-notes/UNRELEASED.md" 2>/dev/null
 expect_status "the empty stub is refused" fail "$compose" --check
+expect "the stub starts with its heading" "# Unreleased" "$(head -n 1 "${project}/docs/release-notes/UNRELEASED.md")"
 printf '\n- **Faster start.** Opens in half the time.\n' >>"${project}/docs/release-notes/UNRELEASED.md"
 sed -i '' '/_(nothing yet)_/d' "${project}/docs/release-notes/UNRELEASED.md"
 expect_status "notes with a bullet pass" pass "$compose" --check
