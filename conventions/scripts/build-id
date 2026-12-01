@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 #
 # Print how a build identifies itself, in the one pattern every project uses:
-#   release build   0.5.1 build 69
-#   dev build       0.5.1 build 69.3 · 1a2b3c4+      (+ means uncommitted changes)
-# 69 is the release build number (Version.xcconfig). A dev build adds a counter after the dot, so it sorts
-# after the release it was built on and can never collide with a real build number. The counter lives in the
-# git common directory, so every worktree of one clone shares it and it survives `just clean`; it restarts
-# when the release build number changes. Two clones count separately, which the commit tells apart.
+#   release build   0.5.1 build 70
+#   dev build       0.5.1 build 72 · 1a2b3c4+      (+ means uncommitted changes)
+# The build number is an odometer: one integer that every build adds one to and that never goes back. It has no
+# connection to the version. The reading is the higher of two numbers: CURRENT_PROJECT_VERSION in
+# Version.xcconfig (the number the last release was given) and this clone's own count, kept in the git common
+# directory so every worktree of one clone shares it, it is never tracked, and `just clean` does not reset it.
+# A fresh clone starts from the committed number, so it never reads lower than a release. Two clones count
+# separately; the commit shown beside a dev build tells them apart, and a release's number is committed, so
+# releases stay in order.
 #
 # Usage: scripts/build-id [--release] [--bump] [--number | --commit] [--help]
-#   --release  a release build: no counter and no commit
-#   --bump     count this dev build first (each build the justfile starts does this)
-#   --number   print only the build number: 69 for a release build, 69.3 for a dev build (CFBundleVersion)
+#   --release  a release build: the committed number, no commit shown; never counts
+#   --bump     count this build first, adding one to the odometer (each build the justfile starts does this)
+#   --number   print only the build number: an integer (CFBundleVersion)
 #   --commit   print only the commit, with + if there are uncommitted changes
 
 # The full colour palette is declared in every script by convention; not every script uses every colour.
@@ -42,7 +45,7 @@ form="full"
 
 usage() {
     print_colored "$COLOR_YELLOW" "Usage: scripts/build-id [--release] [--bump] [--number | --commit] [--help]"
-    print_colored "$COLOR_YELLOW" "Prints \"<version> build <n>\" for a release, \"<version> build <n>.<k> · <commit>[+]\" for a dev build."
+    print_colored "$COLOR_YELLOW" "Prints \"<version> build <n>\" for a release, \"<version> build <n> · <commit>[+]\" for a dev build."
 }
 
 die() {
@@ -60,11 +63,11 @@ while (($# > 0)); do
         *) usage; die "unknown option: $1" ;;
     esac
 done
-[[ "$release" == false || "$bump" == false ]] || die "--bump counts dev builds; a release build has no counter"
+[[ "$release" == false || "$bump" == false ]] || die "--bump counts a build; a release build takes its number from the release commit"
 
 version="$("${repository_root}/scripts/ver")"
-build="$("${repository_root}/scripts/build-num")"
-[[ "$build" =~ ^[0-9]+$ ]] || die "CURRENT_PROJECT_VERSION is not a number: ${build}"
+committed_build="$("${repository_root}/scripts/build-num")"
+[[ "$committed_build" =~ ^[0-9]+$ ]] || die "CURRENT_PROJECT_VERSION is not a whole number: ${committed_build}"
 
 # The commit and whether tracked files have uncommitted changes; empty outside a git repository.
 commit_label() {
@@ -76,35 +79,52 @@ commit_label() {
     printf '%s' "$short"
 }
 
-# Where the dev counter lives: shared by every worktree of this clone, never tracked.
-counter_directory="$(git -C "$repository_root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null \
+# Where this clone's count lives: shared by every worktree, never tracked.
+odometer_directory="$(git -C "$repository_root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null \
     || printf '%s' "${repository_root}/build.noindex")"
-counter_file="${counter_directory}/dev-build-count"
+odometer_file="${odometer_directory}/build-odometer"
+lock_directory="${odometer_file}.lock"
+lock_held=false
 
-# The counter is "<release build> <n>"; a different release build means a fresh count.
-read_counter() {
-    local stored_build stored_count
-    if [[ -f "$counter_file" ]] && read -r stored_build stored_count <"$counter_file" \
-        && [[ "$stored_build" == "$build" && "$stored_count" =~ ^[0-9]+$ ]]; then
-        printf '%s' "$stored_count"
+# The current reading: this clone's count, or the committed number when that is higher (or there is no count).
+read_odometer() {
+    local counted=0
+    if [[ -f "$odometer_file" ]]; then
+        read -r counted <"$odometer_file" || true
+    fi
+    [[ "$counted" =~ ^[0-9]+$ ]] || counted=0
+    if ((10#$counted > 10#$committed_build)); then
+        printf '%s' "$((10#$counted))"
     else
-        printf '0'
+        printf '%s' "$((10#$committed_build))"
     fi
 }
 
-# One count at a time: two builds started together must not both read k and write k + 1. mkdir is atomic.
+# Drop the lock if this process holds it; runs on every way out, so a killed build does not leave it behind.
+drop_lock() {
+    if [[ "$lock_held" == true ]]; then
+        rmdir "$lock_directory" 2>/dev/null || true
+        lock_held=false
+    fi
+}
+trap drop_lock EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# One count at a time: two builds started together must not both read n and write n + 1. mkdir is atomic.
 count_one_build() {
-    local lock_directory="${counter_file}.lock" attempts=0 count
-    mkdir -p "$counter_directory"
+    local attempts=0 next_reading
+    mkdir -p "$odometer_directory"
     until mkdir "$lock_directory" 2>/dev/null; do
         attempts=$((attempts + 1))
         ((attempts <= 100)) || die "${lock_directory} has been held for 10 seconds; remove it if no build is running"
         sleep 0.1
     done
-    count=$(( $(read_counter) + 1 ))
-    printf '%s %s\n' "$build" "$count" >"${counter_file}.tmp"
-    mv "${counter_file}.tmp" "$counter_file"
-    rmdir "$lock_directory"
+    lock_held=true
+    next_reading=$(( $(read_odometer) + 1 ))
+    printf '%s\n' "$next_reading" >"${odometer_file}.tmp"
+    mv "${odometer_file}.tmp" "$odometer_file"
+    drop_lock
 }
 
 if [[ "$bump" == true ]]; then
@@ -112,9 +132,9 @@ if [[ "$bump" == true ]]; then
 fi
 
 if [[ "$release" == true ]]; then
-    build_number="$build"
+    build_number="$committed_build"
 else
-    build_number="${build}.$(read_counter)"
+    build_number="$(read_odometer)"
 fi
 
 case "$form" in

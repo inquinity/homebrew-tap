@@ -108,19 +108,20 @@ expect "the target is untouched by a build bump" "2.0.0" "$("${project}/scripts/
 print_colored "$COLOR_CYAN" "bump-version.sh: after a release"
 project_git "$project" commit -qam "Release 2.0.0 build 70"
 project_git "$project" tag -a v2.0.0 -m "2.0.0"
+expect "the release tag holds the release's build number" "CURRENT_PROJECT_VERSION = 70" \
+    "$(git -C "$project" show v2.0.0:Version.xcconfig | grep CURRENT_PROJECT_VERSION)"
 "${project}/scripts/bump-version.sh" revision >/dev/null 2>&1
 expect "revision after releasing 2.0.0 starts 2.0.1" "2.0.1" "$("${project}/scripts/ver")"
 project_git "$project" commit -qam "chore: start 2.0.1"
 
 print_colored "$COLOR_CYAN" "build-id"
 expect "a release build shows version and build" "2.0.1 build 70" "$("${project}/scripts/build-id" --release)"
-expect "a release build number has no counter" "70" "$("${project}/scripts/build-id" --release --number)"
+expect "a release build number is the committed one" "70" "$("${project}/scripts/build-id" --release --number)"
 commit="$(git -C "$project" rev-parse --short=7 HEAD)"
-expect "a dev build before any count is .0" "2.0.1 build 70.0 · ${commit}" "$("${project}/scripts/build-id")"
-"${project}/scripts/build-id" --bump --number >/dev/null
-expect "the first counted dev build is .1" "70.1" "$("${project}/scripts/build-id" --number)"
-"${project}/scripts/build-id" --bump --number >/dev/null
-expect "the counter goes up" "70.2" "$("${project}/scripts/build-id" --number)"
+expect "a dev build reads the odometer and shows the commit" "2.0.1 build 70 · ${commit}" "$("${project}/scripts/build-id")"
+expect "counting a build adds one" "71" "$("${project}/scripts/build-id" --bump --number)"
+expect "the reading stays until the next build" "71" "$("${project}/scripts/build-id" --number)"
+expect "the next build adds one more" "72" "$("${project}/scripts/build-id" --bump --number)"
 expect "--commit prints the commit alone" "$commit" "$("${project}/scripts/build-id" --commit)"
 printf '\n' >>"${project}/Version.xcconfig"
 expect "uncommitted changes add +" "${commit}+" "$("${project}/scripts/build-id" --commit)"
@@ -128,10 +129,23 @@ project_git "$project" checkout -q -- Version.xcconfig
 expect_status "--release with --bump is refused" fail "${project}/scripts/build-id" --release --bump
 worktree="${workspace}/alpha-worktree"
 project_git "$project" worktree add -q "$worktree" -b side
-"${worktree}/scripts/build-id" --bump --number >/dev/null
-expect "a worktree shares the clone's counter" "70.3" "$("${project}/scripts/build-id" --number)"
-"${project}/scripts/bump-version.sh" build >/dev/null 2>&1
-expect "a new release build number restarts the counter" "71.0" "$("${project}/scripts/build-id" --number)"
+expect "a build in a worktree counts on the clone's odometer" "73" "$("${worktree}/scripts/build-id" --bump --number)"
+expect "the clone sees the worktree's build" "73" "$("${project}/scripts/build-id" --number)"
+reading_before_race="$("${project}/scripts/build-id" --number)"
+for racer in 1 2 3 4 5 6; do
+    "${project}/scripts/build-id" --bump --number >"${workspace}/race-${racer}" 2>/dev/null &
+done
+wait
+expect "six simultaneous builds get six different numbers" "6" "$(cat "${workspace}"/race-? | sort -u | wc -l | tr -d ' ')"
+expect "and the odometer moved by exactly six" "$((reading_before_race + 6))" "$("${project}/scripts/build-id" --number)"
+expect "no lock is left behind" "no" "$([[ -d "$(git -C "$project" rev-parse --path-format=absolute --git-common-dir)/build-odometer.lock" ]] && echo yes || echo no)"
+rm "$(git -C "$project" rev-parse --path-format=absolute --git-common-dir)/build-odometer"
+expect "a lost count falls back to the committed number" "70" "$("${project}/scripts/build-id" --number)"
+expect "and counting continues from it" "71" "$("${project}/scripts/build-id" --bump --number)"
+expect "a release takes the next reading and commits it" "72" "$("${project}/scripts/bump-version.sh" build 2>/dev/null)"
+expect "the committed number is that reading" "72" "$("${project}/scripts/build-num")"
+expect "the version is untouched by it" "2.0.1" "$("${project}/scripts/ver")"
+expect "the next dev build goes on from the release number" "73" "$("${project}/scripts/build-id" --bump --number)"
 
 print_colored "$COLOR_CYAN" "compose-release-notes.sh"
 mkdir -p "${project}/docs/release-notes"

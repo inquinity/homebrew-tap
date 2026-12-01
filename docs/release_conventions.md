@@ -32,28 +32,36 @@ The rules below are the same everywhere. Only these facts differ.
   - The target only goes up. `major` is for a breaking change, `minor` for a new capability,
     `revision` for fixes only; the segment is settled by `bump` as scope becomes clear, and
     `just release` releases whatever the file holds.
-- **Build number** is one integer that only goes up and is **never reset**, not even when the
-  version changes. Only `just release` bumps it, in the release commit.
-- **Dev builds** (anything not made by `just release`) use `<last release build>.<n>`, for
-  example `69.3`. `n` counts dev builds in the git common directory (`.git/`), so every worktree of
-  one clone shares it, it is never tracked, and `just clean` does not reset it. It restarts when a
-  release changes the base, so within a clone the combined number never repeats. Two clones count
-  separately; the commit shown beside a dev build tells them apart.
+- **Build number** is an odometer: one integer that **every build adds one to** (`just build` and
+  `just release` alike) and that never goes down or resets. It has **no connection to the version**.
+  A release is a build, so a release always takes a fresh number.
+  - `CURRENT_PROJECT_VERSION` in `Version.xcconfig` is the number the **last release** was given,
+    committed in its release commit. Each clone also keeps a count in the git common directory
+    (`.git/`), shared by every worktree of the clone, never tracked, untouched by `just clean`.
+    The reading is the higher of the two, so a fresh clone never reads below a release, and a build adds
+    one to that reading.
+  - Two clones count separately, so dev numbers can repeat across clones; the commit shown beside a dev
+    build tells them apart. Release numbers are committed on the default branch, so they stay in order.
+    Pull before releasing.
+- **A release is its tag.** A version is released if and only if its signed tag `v<version>` exists.
+  The release's build number is the one in the tagged commit (`git show v1.2.4:Version.xcconfig`), whose
+  subject is `Release 1.2.4 build 84`. The highest build number seen for a version is not that: it may
+  be a later dev build. A build that shows a commit is a dev build; a release build shows none.
 - **Source of truth** is `Version.xcconfig` at the repository root:
 
   ```
   MARKETING_VERSION = 0.5.1
-  CURRENT_PROJECT_VERSION = 69
+  CURRENT_PROJECT_VERSION = 70
   ```
 
   `scripts/ver` prints the version and `scripts/build-num` prints the build number. Nothing else
   stores either: no `VERSION` file, no value in a `.pbxproj`, no copy in docs.
-- **Display** is `a.b.c build d`, always with the word `build`. A release shows `0.5.1 build 69`; a
-  dev build shows `0.5.1 build 69.3 · 1a2b3c4+`, where `+` means uncommitted changes. Never
+- **Display** is `a.b.c build d`, always with the word `build`. A release shows `0.5.1 build 70`; a
+  dev build shows `0.5.1 build 72 · 1a2b3c4+`, where `+` means uncommitted changes. Never
   `a.b.c (d)`. Dev builds must show the build number. Release builds may, and do: the CLI's
   `--version`, the About box, and `just version`.
-- **Info.plist:** `CFBundleShortVersionString` is `a.b.c`; `CFBundleVersion` is the build number
-  (`69` or `69.3`). The binary carries the commit it was built from.
+- **Info.plist:** `CFBundleShortVersionString` is `a.b.c`; `CFBundleVersion` is the build number,
+  always a whole number. The binary carries the commit it was built from.
 
 ## Layout and tasks
 
@@ -93,7 +101,7 @@ The rules below are the same everywhere. Only these facts differ.
 ## Releasing
 
 1. **`just release`** requires a clean tree, composable notes, and a target version above the
-   latest `v*` tag. It bumps the build number, composes the notes, makes the commit `Release <v> build <n>` (that exact
+   latest `v*` tag. It takes the next build number (the odometer plus one), composes the notes, makes the commit `Release <v> build <n>` (that exact
    subject), makes the signed annotated tag `v<v>`, then dry-runs the checks. It builds and
    pushes nothing.
 2. **`just publish <stage>`** runs one stage, in order; each is safe to re-run:
@@ -171,7 +179,7 @@ what to expect.
 
 - This file and these helpers are copied unchanged into each project: `docs/RELEASING.md` (this
   file), `scripts/ver`, `scripts/build-num`, `scripts/build-id` (the display pattern above),
-  `scripts/bump-version.sh` (`just bump`, the release build number and the `record` stage),
+  `scripts/bump-version.sh` (`just bump`, the release's build number and the `record` stage),
   `scripts/compose-release-notes.sh` (the justfile passes the app's name with `--name`) and
   `scripts/conventions-check` (the hash check `just lint` and `publish check` run).
 - The helpers are tested in this repository: run `tests/helpers-test.sh` after changing any of them
