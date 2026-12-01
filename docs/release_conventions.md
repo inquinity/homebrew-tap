@@ -200,11 +200,6 @@ The rules are the same everywhere; these are the places a project's stage list o
 - **belvedere** keeps its scripts in `scripts/` beside upstream's tooling (`bench/`, `bundle-*.py`, `editor-bundle/`, ...)
   because it syncs from upstream by cherry-picking; our file names must not reuse upstream's, and a clash shows up
   as a conflict. Its `build` stage runs `scripts/build.sh --release`, which also notarizes and staples the app and the
-  DMG, so `notarize` only checks the tickets. Its merge commits keep their `Fork:` / `Sync:` prefixes (see Open).
+  DMG, so `notarize` only checks the tickets. Its merge commits keep their `Fork:` / `Sync:` prefixes instead of Conventional Commits types: `Sync:` marks a merge that takes upstream's work, `Fork:` one that lands the fork's own (decided 2026-11-30; the prefix is what lets a reader of the history tell the two apart).
 - **sidebar-icons** is an Xcode project: dev builds pass `CURRENT_PROJECT_VERSION` and `SI_BUILD_COMMIT` on the
   command line, so `Version.xcconfig` is never edited by a build.
-
-## Open
-
-- **Merge commits:** Belvedere's `Fork:` / `Sync:` merge prefixes conflict with Conventional
-  Commits above. Proposed: retire them going forward, as Yatu did.
