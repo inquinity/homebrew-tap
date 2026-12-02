@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Print CURRENT_PROJECT_VERSION, the release build number, from Version.xcconfig.
-# Kept free of colour and options because callers capture it with $(...).
+# Kept free of colour because callers capture it with $(...); the only option is --help.
+#
+# Usage: scripts/build-num [--help]
+case "${1:-}" in
+    -h|--help) printf 'Usage: scripts/build-num [--help]\nPrints CURRENT_PROJECT_VERSION from Version.xcconfig, the build number of the last release.\n'; exit 0 ;;
+esac
 config="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/Version.xcconfig"
 value="$(awk -F' *= *' '$1 == "CURRENT_PROJECT_VERSION" { print $2; exit }' "$config")"
 [[ -n "$value" ]] || { printf 'build-num: CURRENT_PROJECT_VERSION not found in %s\n' "$config" >&2; exit 1; }
