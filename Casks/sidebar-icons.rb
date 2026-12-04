@@ -7,10 +7,18 @@ cask "sidebar-icons" do
   desc "Custom icons for folders in the Finder sidebar"
   homepage "https://github.com/inquinity/sidebar-icons"
 
-  # Releases are pre-releases until 1.0.0, which :github_latest skips.
+  # Releases are pre-releases until 1.0.0. The default :github_releases strategy skips them, so
+  # this block takes every published release instead. The tap's audit_exceptions allowlist covers
+  # the audit's pre-release check; remove that entry at 1.0.0, when the audit starts to flag it.
   livecheck do
     url :url
-    strategy :github_releases
+    strategy :github_releases do |json, _regex|
+      json.filter_map do |release|
+        next if release["draft"]
+
+        release["tag_name"]&.[](/^v(\d+(?:\.\d+)+)$/, 1)
+      end
+    end
   end
 
   depends_on macos: :golden_gate
