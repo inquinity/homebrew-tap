@@ -125,6 +125,15 @@ The rules below are the same everywhere. Only these facts differ.
    - The cask's `sha256` comes from the asset **downloaded back from the release**, never from the
      local file: re-notarizing changes it.
    - Pushing the tap is a separate, explicit approval from publishing the release.
+   - Run `cask` before `record`. Both read the target in `Version.xcconfig`, and `record` moves it to
+     the next revision, after which `cask` would bump the cask to a version that does not exist.
+   - Homebrew's strict audit flags a cask whose release is a GitHub pre-release. A project that marks
+     its releases as pre-releases (before 1.0.0) is listed as `"all"` in the tap's
+     `audit_exceptions/github_prerelease_allowlist.json`, and the `cask` stage's audit, which runs in a
+     throwaway tap, is given a copy of that folder. Brew fails an entry whose release is **not** a
+     pre-release, so list a cask only while its releases are pre-releases, and remove the entry at 1.0.0.
+   - The default `:github_releases` livecheck skips pre-releases, so a cask of a pre-release project
+     uses a `livecheck` block that takes every published release.
    - Never build, notarize or publish without an explicit go-ahead.
    - `check` warns, and does not fail, when the notes mark a breaking change but the target is
      only a revision, or when a `minor` target holds only fixes.
@@ -203,3 +212,5 @@ The rules are the same everywhere; these are the places a project's stage list o
   DMG, so `notarize` only checks the tickets. Its merge commits keep their `Fork:` / `Sync:` prefixes instead of Conventional Commits types: `Sync:` marks a merge that takes upstream's work, `Fork:` one that lands the fork's own (decided 2026-11-30; the prefix is what lets a reader of the history tell the two apart).
 - **sidebar-icons** is an Xcode project: dev builds pass `CURRENT_PROJECT_VERSION` and `SI_BUILD_COMMIT` on the
   command line, so `Version.xcconfig` is never edited by a build.
+  Its releases are GitHub pre-releases until 1.0.0, so it is on the tap's pre-release allowlist and its cask
+  has the `livecheck` block described above. dnm, yatu and belvedere publish full releases and are not.
