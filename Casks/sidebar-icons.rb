@@ -1,6 +1,6 @@
 cask "sidebar-icons" do
-  version "0.5.3"
-  sha256 "631802a65e9c1f1d0c03db64d67b3aee841229f58e8c11ed5abd2b0f2cee84cf"
+  version "0.5.4"
+  sha256 "3192bfa5106d342c3247e9bea914424cc25edb6cd638b59e42c8cdaa6c526b2f"
 
   url "https://github.com/inquinity/sidebar-icons/releases/download/v#{version}/sidebar-icons-#{version}.zip"
   name "Sidebar Icons"
