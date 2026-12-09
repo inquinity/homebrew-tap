@@ -168,6 +168,31 @@ The rules below are the same everywhere. Only these facts differ.
   Periphery did not; each project's first scan is triaged once, and what is accepted goes in the
   baseline.
 
+## Cleanup before release
+
+Clean up as much as is reasonable **before** a release, not after it. A known defect that ships is one
+users now have, and a warning nobody reads today hides the one that matters next month. The rule is *fix
+it, or write down why it stays*; it is never *leave it*.
+
+- **Compiler warnings:** a release build has none. A warning that cannot reasonably be fixed (it comes
+  from a vendored library, or the replacement API does not exist yet) is recorded with its reason and
+  the date in `docs/dead-code-notes.md`, under a *Warnings* heading, and nothing else is let through.
+  Tooling notices that the project cannot act on may be filtered by name; the filter is written down
+  where it is applied.
+- **Dead code:** `just dead-code` is clean, as the *Dead code* section requires.
+- **Documentation:** what the docs name still exists and still does what they say: scripts, recipes,
+  example files, settings, version numbers. Check the docs against the tree before a release and fix or
+  remove what no longer holds. A stale claim is a defect (*Documentation is part of the change*).
+- **Stray builds:** an app built into a temporary folder stays registered with macOS and can answer an
+  Open With, a Spotlight search or a Quick Look request in place of the build under test. Unregister
+  strays before hand-testing, and say which build is under test by its About string.
+- **What "reasonable" means:** mechanical, behaviour-preserving cleanup is done now. A fix that changes
+  behaviour is its own change, tested on its own, and does not ride along with a release; if it waits,
+  it is listed in the roadmap with the reason. Cleanup never widens a release's scope to avoid a
+  note.
+- **Checking:** the `check` stage enforces the parts that a script can check. A part with no check yet
+  is still the rule and is done by hand; when a project adds a check for it, that check joins `check`.
+
 ## Commits and tags
 
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `release:`); imperative
@@ -209,7 +234,7 @@ The rules are the same everywhere; these are the places a project's stage list o
 - **belvedere** keeps its scripts in `scripts/` beside upstream's tooling (`bench/`, `bundle-*.py`, `editor-bundle/`, ...)
   because it syncs from upstream by cherry-picking; our file names must not reuse upstream's, and a clash shows up
   as a conflict. Its `build` stage runs `scripts/build.sh --release`, which also notarizes and staples the app and the
-  DMG, so `notarize` only checks the tickets. Its merge commits keep their `Fork:` / `Sync:` prefixes instead of Conventional Commits types: `Sync:` marks a merge that takes upstream's work, `Fork:` one that lands the fork's own (decided 2026-11-30; the prefix is what lets a reader of the history tell the two apart).
+  DMG, so `notarize` only checks the tickets. Its merge commits keep their `Fork:` / `Sync:` prefixes instead of Conventional Commits types: `Sync:` marks a merge that takes upstream's work, `Fork:` one that lands the fork's own (decided 2026-11-30; the prefix is what lets a reader of the history tell the two apart). Its stray builds are cleared with `scripts/clean-app-registrations.sh` (a dry run unless `--apply`).
 - **sidebar-icons** is an Xcode project: dev builds pass `CURRENT_PROJECT_VERSION` and `SI_BUILD_COMMIT` on the
   command line, so `Version.xcconfig` is never edited by a build.
   Its releases are GitHub pre-releases until 1.0.0, so it is on the tap's pre-release allowlist and its cask
