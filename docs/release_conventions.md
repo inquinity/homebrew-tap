@@ -235,10 +235,6 @@ what to expect.
 
 The rules are the same everywhere; these are the places a project's stage list or layout differs.
 
-- **dnm** and **sidebar-icons** still resolve the credentials in their own `scripts/release.sh`, with `DNM_` and
-  `SIDEBARICONS_` prefixes on the environment names, and move to `scripts/local-secret` when next touched.
-  **yatu** still defaults its notary profile in `scripts/package.sh` and `scripts/notarize.sh`, which the
-  rule above forbids; it moves with them.
 - **dnm** has a `reinstall` stage after `cask` (it puts the cask back on this Mac) and a gate record per
   release in `specs/005-packaging-and-release/releases/`, which `record` appends to.
 - **yatu** builds with `scripts/build.sh`, and its `notarize` stage runs `scripts/notarize.sh` and then
