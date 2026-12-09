@@ -163,6 +163,45 @@ expect_status "a malformed version is refused" fail "$compose" --version 2.0 --n
 printf '\n## New in this release\n' >>"${project}/docs/release-notes/UNRELEASED.md"
 expect_status "a second 'New in this release' heading is refused" fail "$compose" --check
 
+print_colored "$COLOR_CYAN" "local-secret"
+secret_tool="${project}/scripts/local-secret"
+secrets_sample="${workspace}/Secrets.sample.xcconfig"
+printf '// a comment\nNOTARY_PROFILE = work-profile // trailing comment\nQUOTED = "two words"\nEMPTY =\nTWICE = first\nTWICE = second\n' >"$secrets_sample"
+expect "a value comes from the settings file, without its trailing comment" "work-profile" "$("$secret_tool" --file "$secrets_sample" NOTARY_PROFILE)"
+expect "double quotes are removed" "two words" "$("$secret_tool" --file "$secrets_sample" QUOTED)"
+expect "the last assignment wins, as in Xcode" "second" "$("$secret_tool" --file "$secrets_sample" TWICE)"
+expect "the environment wins over the file" "from-env" "$(NOTARY_PROFILE=from-env "$secret_tool" --file "$secrets_sample" NOTARY_PROFILE)"
+expect_status "an empty value counts as not set" fail "$secret_tool" --file "$secrets_sample" EMPTY
+expect_status "a missing setting fails" fail "$secret_tool" --file "$secrets_sample" ABSENT
+expect_status "a missing file is not an error for the environment" pass env ONLY_ENV=x "$secret_tool" --file "${workspace}/no-such-file" ONLY_ENV
+expect "a missing setting is named in the error" "local-secret: ABSENT is not set: put it in the environment or in Secrets.xcconfig (see Secrets.xcconfig.example)" \
+    "$("$secret_tool" --file "$secrets_sample" ABSENT 2>&1 || true)"
+expect "an error never carries a value" "0" "$(SECRET_PROBE=hunter2 "$secret_tool" --file "$secrets_sample" ABSENT 2>&1 | grep -c hunter2 || true)"
+expect_status "a lower-case name is refused" fail "$secret_tool" --file "$secrets_sample" not_a_name
+expect_status "a name with a pattern character is refused" fail "$secret_tool" --file "$secrets_sample" 'A.*'
+expect_status "two names are refused" fail "$secret_tool" --file "$secrets_sample" ONE TWO
+expect_status "no name is refused" fail "$secret_tool" --file "$secrets_sample"
+expect_status "tracing is refused" fail bash -x "$secret_tool" --file "$secrets_sample" QUOTED
+expect "a traced run prints no value" "0" "$(bash -x "$secret_tool" --file "$secrets_sample" QUOTED 2>&1 | grep -c 'two words' || true)"
+fake_keychain="${workspace}/fake-keychain"
+mkdir -p "$fake_keychain"
+write_fake_security() {
+    printf '#!/bin/sh\nprintf "%%s\\n" "$@" >/dev/null\ncat <<LIST\n%s\nLIST\n' "$1" >"${fake_keychain}/security"
+    chmod +x "${fake_keychain}/security"
+}
+write_fake_security '  1) AAAA "Developer ID Application: Example Co (TEAM123456)"'
+expect "the only Developer ID identity is found in the keychain" "Developer ID Application: Example Co (TEAM123456)" \
+    "$(PATH="${fake_keychain}:$PATH" "$secret_tool" --file "${workspace}/no-such-file" --signing-identity)"
+expect "SIGNING_IDENTITY in the environment wins over the keychain" "Chosen" \
+    "$(SIGNING_IDENTITY=Chosen PATH="${fake_keychain}:$PATH" "$secret_tool" --file "${workspace}/no-such-file" --signing-identity)"
+write_fake_security '  1) AAAA "Developer ID Application: One (T1)"
+  2) BBBB "Developer ID Application: Two (T2)"'
+expect_status "two Developer ID identities are not guessed between" fail env PATH="${fake_keychain}:$PATH" "$secret_tool" --file "${workspace}/no-such-file" --signing-identity
+expect "and the error says how many, not which" "local-secret: SIGNING_IDENTITY is not set, and the keychain holds 2 Developer ID Application identities: set the one to use in the environment or in Secrets.xcconfig" \
+    "$(PATH="${fake_keychain}:$PATH" "$secret_tool" --file "${workspace}/no-such-file" --signing-identity 2>&1 || true)"
+write_fake_security '  1) AAAA "Apple Development: Someone (T3)"'
+expect_status "no Developer ID identity fails" fail env PATH="${fake_keychain}:$PATH" "$secret_tool" --file "${workspace}/no-such-file" --signing-identity
+
 print_colored "$COLOR_CYAN" "sync-conventions.sh and conventions-check"
 project_git "$project" checkout -q -- . 2>/dev/null || true
 expect_status "a freshly synced project passes" pass "${project}/scripts/conventions-check" --tap "$tap_root"

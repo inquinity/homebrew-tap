@@ -32,7 +32,7 @@ print_colored() {
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 marker_label="conventions-sha256"
 # Every file the tap syncs into a project (the tap's own tests keep this list equal to its manifest).
-synced_files="docs/RELEASING.md scripts/ver scripts/build-num scripts/build-id scripts/bump-version.sh scripts/compose-release-notes.sh scripts/conventions-check"
+synced_files="docs/RELEASING.md scripts/ver scripts/build-num scripts/build-id scripts/bump-version.sh scripts/compose-release-notes.sh scripts/conventions-check scripts/local-secret"
 tap_directory="${CONVENTIONS_TAP:-}"
 problems=0
 

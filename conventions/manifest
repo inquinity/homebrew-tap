@@ -8,3 +8,4 @@ conventions/scripts/build-id scripts/build-id
 conventions/scripts/bump-version.sh scripts/bump-version.sh
 conventions/scripts/compose-release-notes.sh scripts/compose-release-notes.sh
 conventions/scripts/conventions-check scripts/conventions-check
+conventions/scripts/local-secret scripts/local-secret

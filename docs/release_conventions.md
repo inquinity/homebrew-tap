@@ -137,9 +137,16 @@ The rules below are the same everywhere. Only these facts differ.
    - Never build, notarize or publish without an explicit go-ahead.
    - `check` warns, and does not fail, when the notes mark a breaking change but the target is
      only a revision, or when a `minor` target holds only fixes.
-4. **Credentials** come from the environment or the git-ignored `Secrets.xcconfig`
-   (`SIGNING_IDENTITY`, `NOTARY_PROFILE`), and are never printed or logged. Scripts refuse to run
-   with xtrace. No secret is committed.
+4. **Credentials** are `SIGNING_IDENTITY` and `NOTARY_PROFILE`, read one way: `scripts/local-secret`.
+   It takes the environment variable of that name, then the same name in the git-ignored
+   `Secrets.xcconfig` at the repository root, and, for the signing identity alone, the keychain's only
+   "Developer ID Application" identity (several or none is an error, never a guess).
+   - **No default.** Neither value appears in a tracked file, so a script that cannot find one stops and
+     names the setting. A default would publish the notary profile's name in a public repository.
+   - Values are never printed or logged: an error names a setting and never its value, and
+     `local-secret` refuses to run under `set -x`.
+   - A project ships `Secrets.xcconfig.example` with the names and placeholders, and git-ignores
+     `Secrets.xcconfig`. No secret is committed.
 
 ## Dead code
 
@@ -214,7 +221,8 @@ what to expect.
 - This file and these helpers are copied unchanged into each project: `docs/RELEASING.md` (this
   file), `scripts/ver`, `scripts/build-num`, `scripts/build-id` (the display pattern above),
   `scripts/bump-version.sh` (`just bump`, the release's build number and the `record` stage),
-  `scripts/compose-release-notes.sh` (the justfile passes the app's name with `--name`) and
+  `scripts/compose-release-notes.sh` (the justfile passes the app's name with `--name`),
+  `scripts/local-secret` (the credentials lookup above) and
   `scripts/conventions-check` (the hash check `just lint` and `publish check` run).
 - The helpers are tested in this repository: run `tests/helpers-test.sh` after changing any of them
   or the sync script.
@@ -227,6 +235,10 @@ what to expect.
 
 The rules are the same everywhere; these are the places a project's stage list or layout differs.
 
+- **dnm** and **sidebar-icons** still resolve the credentials in their own `scripts/release.sh`, with `DNM_` and
+  `SIDEBARICONS_` prefixes on the environment names, and move to `scripts/local-secret` when next touched.
+  **yatu** still defaults its notary profile in `scripts/package.sh` and `scripts/notarize.sh`, which the
+  rule above forbids; it moves with them.
 - **dnm** has a `reinstall` stage after `cask` (it puts the cask back on this Mac) and a gate record per
   release in `specs/005-packaging-and-release/releases/`, which `record` appends to.
 - **yatu** builds with `scripts/build.sh`, and its `notarize` stage runs `scripts/notarize.sh` and then
