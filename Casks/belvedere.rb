@@ -1,6 +1,6 @@
 cask "belvedere" do
-  version "2.2.0"
-  sha256 "5103ddba73c0aa8f0be6229cf7d5898b6667afabbe8a747fd4dddb346cab53ac"
+  version "2.3.0"
+  sha256 "279c0572c7801bcbd2a70dd5830a2cfebffbd68ab83fc87602500d8b96466616"
 
   url "https://github.com/inquinity/belvedere/releases/download/v#{version}/Belvedere-#{version}.dmg"
   name "Belvedere"
