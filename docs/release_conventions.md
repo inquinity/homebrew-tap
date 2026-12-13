@@ -18,6 +18,7 @@ The rules below are the same everywhere. Only these facts differ.
 | Cask | `desktop-name-manager` | `belvedere` | `sidebar-icons` | `yatu` |
 | Built with | SwiftPM + `scripts/make-app.sh` | Xcode project | Xcode project | SwiftPM + `scripts/build.sh` |
 | Artifact | `dist/<Name>-<v>.zip` | `dist/<Name>-<v>.dmg` | `dist/<Name>-<v>.zip` | `dist/<Name>-<v>.dmg` |
+| Dev cask ([Dev track](#dev-track)) | `desktop-name-manager@dev` | `belvedere@dev` | `sidebar-icons@dev` | `yatu@dev` |
 
 ## Versions and build numbers
 
@@ -47,6 +48,8 @@ The rules below are the same everywhere. Only these facts differ.
   The release's build number is the one in the tagged commit (`git show v1.2.4:Version.xcconfig`), whose
   subject is `Release 1.2.4 build 84`. The highest build number seen for a version is not that: it may
   be a later dev build. A build that shows a commit is a dev build; a release build shows none.
+  A `dev-<v>-<n>` tag marks a published dev build (see [Dev track](#dev-track)) and is never a
+  release; release tags are found with `v[0-9]*` patterns, which it does not match.
 - **Source of truth** is `Version.xcconfig` at the repository root:
 
   ```
@@ -130,8 +133,10 @@ The rules below are the same everywhere. Only these facts differ.
    - Homebrew's strict audit flags a cask whose release is a GitHub pre-release. A project that marks
      its releases as pre-releases (before 1.0.0) is listed as `"all"` in the tap's
      `audit_exceptions/github_prerelease_allowlist.json`, and the `cask` stage's audit, which runs in a
-     throwaway tap, is given a copy of that folder. Brew fails an entry whose release is **not** a
-     pre-release, so list a cask only while its releases are pre-releases, and remove the entry at 1.0.0.
+     throwaway tap, is given a copy of that folder. Brew fails an `"all"` entry whose release is **not** a
+     pre-release, so list a cask that way only while its releases are pre-releases, and remove the entry
+     at 1.0.0. A `@dev` cask, which points at a pre-release or a full release in turn, is listed as
+     `"any"`, the value that accepts both (see [Dev track](#dev-track)).
    - The default `:github_releases` livecheck skips pre-releases, so a cask of a pre-release project
      uses a `livecheck` block that takes every published release.
    - Never build, notarize or publish without an explicit go-ahead.
@@ -147,6 +152,84 @@ The rules below are the same everywhere. Only these facts differ.
      `local-secret` refuses to run under `set -x`.
    - A project ships `Secrets.xcconfig.example` with the names and placeholders, and git-ignores
      `Secrets.xcconfig`. No secret is committed.
+
+## Dev track
+
+The tap has two tracks for each app. A Mac is on one or the other, never both.
+
+- **Release track**, the `<cask>` cask: releases only. Nothing on the dev track changes it.
+- **Dev track**, the `<cask>@dev` cask: whichever is newer, the latest release or the latest
+  published dev build. A dev build updates only `@dev`; a release updates both casks, so dev-track
+  Macs move on to the release when it is the newest thing published.
+
+**Status (2026-12-13):** the convention is settled; no project implements it yet, and the tap has no
+`@dev` cask. Until a project says so under [Project differences](#project-differences), its
+`just release --dev` and `just publish --dev` do not exist. `scripts/build-num` does not yet read
+`dev-` tags (see the last rule below).
+
+A **published dev build** is signed and notarized like a release and published as a public GitHub
+**pre-release**. What differs from a release:
+
+| | Release | Published dev build |
+|---|---|---|
+| Tag (signed, annotated) | `v2.4.0` | `dev-2.4.0-41`: target version, build number |
+| GitHub Release | full release, marked Latest | pre-release, never Latest (`--prerelease --latest=false`) |
+| Artifact | `<Name>-2.4.0.<ext>` | `<Name>-2.4.0-41.<ext>` |
+| Shows | `2.4.0 build 44` | `2.4.0 build 41 · 1a2b3c4`, like any dev build |
+| Commit | `Release 2.4.0 build 44` on the default branch | none; any pushed commit, so a fix branch can be tried before it merges |
+| `Version.xcconfig` | records the build number | untouched |
+| Notes | `UNRELEASED.md` moves to `<v>.md` | composed from `UNRELEASED.md`, which stays |
+| Casks written | `<cask>` and `<cask>@dev` | `<cask>@dev` only |
+
+1. **`just release --dev`** requires a clean tree and composable notes. It takes the next build
+   number (the odometer plus one) and makes the signed annotated tag `dev-<v>-<n>` on `HEAD`. It
+   makes no commit, builds nothing and pushes nothing.
+2. **`just publish <stage> --dev`** runs the same stages, in the same order, with these differences:
+
+   | Stage | With `--dev` |
+   |---|---|
+   | `check` | the signed `dev-<v>-<n>` tag on `HEAD` instead of `v<v>`; otherwise as for a release |
+   | `build` | signed and notarized like a release, but stamped as a dev build (the commit); artifact named with the build number |
+   | `notarize`, `verify` | as for a release |
+   | `push` | pushes the tag only, never the default branch |
+   | `draft` | creates the draft as a pre-release, not Latest |
+   | `publish` | makes it public, still a pre-release |
+   | `cask` | writes `<cask>@dev` only |
+   | `record` | not used: the target version does not move |
+
+3. **Rules that stand behind the dev track:**
+   - The `@dev` cask's version is `<v>,<n>`, for a dev build and a release alike. Homebrew upgrades a
+     cask when its version changes, so without the build number a dev build of 2.4.0 and the 2.4.0
+     release would look the same, and dev-track Macs would never move to the release. The release
+     cask's version stays `<v>`.
+   - The release `cask` stage also writes `<cask>@dev` to the release, in the same tap commit. It
+     never moves `@dev` to a lower build number: if `@dev` holds a higher one, it says so and leaves it.
+   - Each cask has `conflicts_with` naming the other. Both install the same app with the same bundle
+     identifier, so its settings carry across a switch of track. Switching is an uninstall without
+     `zap`, then an install.
+   - `@dev` is listed as `"any"` in `audit_exceptions/github_prerelease_allowlist.json`, because it
+     points at a pre-release or a full release in turn. Its `livecheck` uses `:github_releases` with a
+     pattern that accepts both tag forms.
+   - The release cask is written only by a release's `cask` stage; its `:github_latest` livecheck and
+     the tap README's version badges skip pre-releases. A project whose releases are themselves
+     pre-releases (before 1.0.0) has a release-cask `livecheck` that takes every published release, so
+     its pattern must match `v` tags only, or it would report dev builds.
+   - A published dev build is public: its artifact, its listing as a pre-release on the Releases page
+     and in the releases feed, its tag and commit. People who watch the repository for releases may be
+     notified.
+   - The odometer reading is meant to include the highest `dev-*-<n>` tag, so a dev build published
+     from one clone is never renumbered by another. Until `scripts/build-num` does that, publish dev
+     builds and releases from one clone (its worktrees share the count).
+
+On a Mac that should follow the dev track:
+
+```bash
+brew uninstall --cask <cask>
+brew install --cask inquinity/tap/<cask>@dev
+```
+
+After that, `brew upgrade` brings whichever is newest. Back to releases only:
+`brew uninstall --cask <cask>@dev`, then `brew install --cask inquinity/tap/<cask>`.
 
 ## Dead code
 
