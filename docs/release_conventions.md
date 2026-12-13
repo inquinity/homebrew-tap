@@ -133,7 +133,8 @@ The rules below are the same everywhere. Only these facts differ.
    - Homebrew's strict audit flags a cask whose release is a GitHub pre-release. A project that marks
      its releases as pre-releases (before 1.0.0) is listed as `"all"` in the tap's
      `audit_exceptions/github_prerelease_allowlist.json`, and the `cask` stage's audit, which runs in a
-     throwaway tap, is given a copy of that folder. Brew fails an `"all"` entry whose release is **not** a
+     throwaway tap, is given a copy of that folder and of every cask in the tap: brew fails a tap whose
+     allowlist names a cask it does not have. Brew fails an `"all"` entry whose release is **not** a
      pre-release, so list a cask that way only while its releases are pre-releases, and remove the entry
      at 1.0.0. A `@dev` cask, which points at a pre-release or a full release in turn, is listed as
      `"any"`, the value that accepts both (see [Dev track](#dev-track)).
@@ -162,10 +163,12 @@ The tap has two tracks for each app. A Mac is on one or the other, never both.
   published dev build. A dev build updates only `@dev`; a release updates both casks, so dev-track
   Macs move on to the release when it is the newest thing published.
 
-**Status (2026-12-13):** the convention is settled; no project implements it yet, and the tap has no
-`@dev` cask. Until a project says so under [Project differences](#project-differences), its
-`just release --dev` and `just publish --dev` do not exist. `scripts/build-num` does not yet read
-`dev-` tags (see the last rule below).
+**Status (2026-12-13):** belvedere implements the dev track, and the tap has `belvedere@dev`. dnm,
+sidebar-icons and yatu do not yet: until a project says so under
+[Project differences](#project-differences), its `just release --dev` and `just publish --dev` do not
+exist. `scripts/build-num` does not yet read `dev-` tags (see the last rule below). sidebar-icons' `cask`
+stage copies only its own cask into the throwaway tap, which fails once the allowlist names another
+cask; it must copy every cask (see the allowlist rule above) before the tap lists a `@dev` cask.
 
 A **published dev build** is signed and notarized like a release and published as a public GitHub
 **pre-release**. What differs from a release:
@@ -208,8 +211,13 @@ A **published dev build** is signed and notarized like a release and published a
      identifier, so its settings carry across a switch of track. Switching is an uninstall without
      `zap`, then an install.
    - `@dev` is listed as `"any"` in `audit_exceptions/github_prerelease_allowlist.json`, because it
-     points at a pre-release or a full release in turn. Its `livecheck` uses `:github_releases` with a
-     pattern that accepts both tag forms.
+     points at a pre-release or a full release in turn. Its `livecheck` is `skip`: a release's tag carries
+     no build number, so no livecheck can produce `<v>,<n>`; the release stages write the cask.
+   - `@dev`'s `url` line has two forms, and the `cask` stage writes the one that fits:
+     `.../download/v#{version.csv.first}/<Name>-#{version.csv.first}.<ext>` for a release and
+     `.../download/dev-#{version.csv.first}-#{version.csv.second}/<Name>-#{version.csv.first}-#{version.csv.second}.<ext>`
+     for a dev build. Both interpolate the version: brew's audit treats a literal URL as unversioned and
+     then demands `sha256 :no_check`.
    - The release cask is written only by a release's `cask` stage; its `:github_latest` livecheck and
      the tap README's version badges skip pre-releases. A project whose releases are themselves
      pre-releases (before 1.0.0) has a release-cask `livecheck` that takes every published release, so
@@ -326,6 +334,8 @@ The rules are the same everywhere; these are the places a project's stage list o
   because it syncs from upstream by cherry-picking; our file names must not reuse upstream's, and a clash shows up
   as a conflict. Its `build` stage runs `scripts/build.sh --release`, which also notarizes and staples the app and the
   DMG, so `notarize` only checks the tickets. Its merge commits use the type of the change like any other commit, and work that comes from or is solely about upstream (a sync merge, an upstream pick) carries the scope `(upstream)`, as in `chore(upstream): sync through <commit>` (decided 2026-12-09; it replaced the `Fork:` / `Sync:` prefixes of 2026-11-30, which hid the type, and the merges made under them stay as they are). Its stray builds are cleared with `scripts/clean-app-registrations.sh` (a dry run unless `--apply`).
+  It implements the [Dev track](#dev-track): `just release --dev`, `just publish <stage> --dev`, and a
+  release `cask` stage that writes `belvedere@dev` too.
 - **sidebar-icons** is an Xcode project: dev builds pass `CURRENT_PROJECT_VERSION` and `SI_BUILD_COMMIT` on the
   command line, so `Version.xcconfig` is never edited by a build.
   Its releases are GitHub pre-releases until 1.0.0, so it is on the tap's pre-release allowlist and its cask
