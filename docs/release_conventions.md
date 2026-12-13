@@ -134,7 +134,7 @@ The rules below are the same everywhere. Only these facts differ.
      its releases as pre-releases (before 1.0.0) is listed as `"all"` in the tap's
      `audit_exceptions/github_prerelease_allowlist.json`, and the `cask` stage's audit, which runs in a
      throwaway tap, is given a copy of that folder and of every cask in the tap: brew fails a tap whose
-     allowlist names a cask it does not have. A stage that copies no allowlist (dnm and yatu today)
+     allowlist names a cask it does not have. A stage that copies no allowlist (dnm today)
      is unaffected, but must copy every cask before it starts copying the allowlist or its project gets a
      `@dev` cask. Brew fails an `"all"` entry whose release is **not** a
      pre-release, so list a cask that way only while its releases are pre-releases, and remove the entry
@@ -165,13 +165,13 @@ The tap has two tracks for each app. A Mac is on one or the other, never both.
   published dev build. A dev build updates only `@dev`; a release updates both casks, so dev-track
   Macs move on to the release when it is the newest thing published.
 
-**Status (2026-12-13):** belvedere implements the dev track, and the tap has `belvedere@dev`. dnm,
-sidebar-icons and yatu do not yet: until a project says so under
-[Project differences](#project-differences), its `just release --dev` and `just publish --dev` do not
-exist. `scripts/build-num` does not yet read `dev-` tags (see the last rule below). A project that adopts
-it needs a `cask` stage whose throwaway tap holds every cask (see the allowlist rule above): belvedere's
-and sidebar-icons' do; dnm's and yatu's copy only their own cask, which is fine while they copy no
-allowlist.
+**Status (2026-12-13):** belvedere, sidebar-icons and yatu implement the dev track, and the tap has
+`belvedere@dev`, `sidebar-icons@dev` and `yatu@dev`. dnm does not yet (planned after its 0.6.0 release):
+until a project says so under [Project differences](#project-differences), its `just release --dev` and
+`just publish --dev` do not exist. `scripts/build-num` does not yet read `dev-` tags (see the last rule
+below). A project that adopts it needs a `cask` stage whose throwaway tap holds every cask and the
+allowlist (see the allowlist rule above): belvedere's, sidebar-icons' and yatu's do; dnm's copies only its
+own cask, which is fine while it copies no allowlist.
 
 A **published dev build** is signed and notarized like a release and published as a public GitHub
 **pre-release**. What differs from a release:
@@ -333,6 +333,8 @@ The rules are the same everywhere; these are the places a project's stage list o
   release in `specs/005-packaging-and-release/releases/`, which `record` appends to.
 - **yatu** builds with `scripts/build.sh`, and its `notarize` stage runs `scripts/notarize.sh` and then
   `scripts/package.sh` (the DMG and `SHA256SUMS`), so one stage covers the app and the image.
+  It implements the [Dev track](#dev-track): `scripts/build.sh --release --dev` stamps the bundle's
+  `YatuBuildKind` as `dev`, and `scripts/package.sh --build <n>` names the image `Yatu-<v>-<n>.dmg`.
 - **belvedere** keeps its scripts in `scripts/` beside upstream's tooling (`bench/`, `bundle-*.py`, `editor-bundle/`, ...)
   because it syncs from upstream by cherry-picking; our file names must not reuse upstream's, and a clash shows up
   as a conflict. Its `build` stage runs `scripts/build.sh --release`, which also notarizes and staples the app and the
@@ -343,3 +345,6 @@ The rules are the same everywhere; these are the places a project's stage list o
   command line, so `Version.xcconfig` is never edited by a build.
   Its releases are GitHub pre-releases until 1.0.0, so it is on the tap's pre-release allowlist and its cask
   has the `livecheck` block described above. dnm, yatu and belvedere publish full releases and are not.
+  It implements the [Dev track](#dev-track): a dev build's Release configuration is given the tag's build
+  number and `SI_BUILD_COMMIT`, and its zip is `sidebar-icons-<v>-<n>.zip`. Until 1.0.0 a release is a
+  pre-release too, so what tells the tracks apart is the `v` tag, which its release cask's `livecheck` matches.

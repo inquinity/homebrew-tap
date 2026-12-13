@@ -15,6 +15,8 @@ cask "yatu" do
     strategy :github_latest
   end
 
+  conflicts_with cask: "yatu@dev"
+
   # Yatu's own floor, set in Package.swift. Older Macs are served by the
   # openinterminal-lite-inquinity cask, which stays in this tap on purpose.
   depends_on macos: :ventura
