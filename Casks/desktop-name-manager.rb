@@ -1,6 +1,6 @@
 cask "desktop-name-manager" do
-  version "0.5.0"
-  sha256 "8b5717214613a03ea2f726e89e113224d4dcec66c87b5fd869e31a905548ae50"
+  version "0.6.0"
+  sha256 "6013a5ff87cf133fd7b6d06592092d8f5f5b3f75f3a615bf8411baf2df960ac9"
 
   url "https://github.com/inquinity/desktop-name-manager/releases/download/v#{version}/desktop-name-manager-#{version}-arm64.zip"
   name "Desktop Name Manager"
