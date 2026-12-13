@@ -134,7 +134,9 @@ The rules below are the same everywhere. Only these facts differ.
      its releases as pre-releases (before 1.0.0) is listed as `"all"` in the tap's
      `audit_exceptions/github_prerelease_allowlist.json`, and the `cask` stage's audit, which runs in a
      throwaway tap, is given a copy of that folder and of every cask in the tap: brew fails a tap whose
-     allowlist names a cask it does not have. Brew fails an `"all"` entry whose release is **not** a
+     allowlist names a cask it does not have. A stage that copies no allowlist (dnm and yatu today)
+     is unaffected, but must copy every cask before it starts copying the allowlist or its project gets a
+     `@dev` cask. Brew fails an `"all"` entry whose release is **not** a
      pre-release, so list a cask that way only while its releases are pre-releases, and remove the entry
      at 1.0.0. A `@dev` cask, which points at a pre-release or a full release in turn, is listed as
      `"any"`, the value that accepts both (see [Dev track](#dev-track)).
@@ -166,9 +168,10 @@ The tap has two tracks for each app. A Mac is on one or the other, never both.
 **Status (2026-12-13):** belvedere implements the dev track, and the tap has `belvedere@dev`. dnm,
 sidebar-icons and yatu do not yet: until a project says so under
 [Project differences](#project-differences), its `just release --dev` and `just publish --dev` do not
-exist. `scripts/build-num` does not yet read `dev-` tags (see the last rule below). sidebar-icons' `cask`
-stage copies only its own cask into the throwaway tap, which fails once the allowlist names another
-cask; it must copy every cask (see the allowlist rule above) before the tap lists a `@dev` cask.
+exist. `scripts/build-num` does not yet read `dev-` tags (see the last rule below). A project that adopts
+it needs a `cask` stage whose throwaway tap holds every cask (see the allowlist rule above): belvedere's
+and sidebar-icons' do; dnm's and yatu's copy only their own cask, which is fine while they copy no
+allowlist.
 
 A **published dev build** is signed and notarized like a release and published as a public GitHub
 **pre-release**. What differs from a release:
