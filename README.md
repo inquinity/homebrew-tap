@@ -11,6 +11,19 @@ brew tap inquinity/tap
 brew trust --tap inquinity/tap
 ```
 
+## Dev builds
+
+An app with a `@dev` cask also publishes dev builds: signed and notarized like releases, and listed
+as pre-releases on its GitHub Releases page. The `@dev` cask follows whichever is newer, the latest
+release or the latest dev build. Install it instead of the app's release cask, not beside it:
+
+```sh
+brew uninstall --cask belvedere
+brew install --cask inquinity/tap/belvedere@dev
+```
+
+Apps with a dev track: `belvedere`.
+
 ## Security
 
 Every app in this tap is signed with a Developer ID certificate and notarized by

@@ -12,6 +12,7 @@ cask "belvedere" do
     strategy :github_latest
   end
 
+  conflicts_with cask: "belvedere@dev"
   depends_on macos: :tahoe
 
   app "Belvedere.app"
