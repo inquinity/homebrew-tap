@@ -21,6 +21,7 @@ cask "sidebar-icons" do
     end
   end
 
+  conflicts_with cask: "sidebar-icons@dev"
   depends_on macos: :golden_gate
 
   app "sidebar-icons.app"

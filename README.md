@@ -22,7 +22,7 @@ brew uninstall --cask belvedere
 brew install --cask inquinity/tap/belvedere@dev
 ```
 
-Apps with a dev track: `belvedere`.
+Apps with a dev track: `belvedere`, `sidebar-icons`, `yatu`.
 
 ## Security
 
