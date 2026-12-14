@@ -134,9 +134,9 @@ The rules below are the same everywhere. Only these facts differ.
      its releases as pre-releases (before 1.0.0) is listed as `"all"` in the tap's
      `audit_exceptions/github_prerelease_allowlist.json`, and the `cask` stage's audit, which runs in a
      throwaway tap, is given a copy of that folder and of every cask in the tap: brew fails a tap whose
-     allowlist names a cask it does not have. A stage that copies no allowlist (dnm today)
-     is unaffected, but must copy every cask before it starts copying the allowlist or its project gets a
-     `@dev` cask. Brew fails an `"all"` entry whose release is **not** a
+     allowlist names a cask it does not have. A stage that copies no allowlist must copy every
+     cask before it starts copying the allowlist or its project gets a `@dev` cask (every project's stage
+     copies both today). Brew fails an `"all"` entry whose release is **not** a
      pre-release, so list a cask that way only while its releases are pre-releases, and remove the entry
      at 1.0.0. A `@dev` cask, which points at a pre-release or a full release in turn, is listed as
      `"any"`, the value that accepts both (see [Dev track](#dev-track)).
@@ -165,13 +165,11 @@ The tap has two tracks for each app. A Mac is on one or the other, never both.
   published dev build. A dev build updates only `@dev`; a release updates both casks, so dev-track
   Macs move on to the release when it is the newest thing published.
 
-**Status (2026-12-13):** belvedere, sidebar-icons and yatu implement the dev track, and the tap has
-`belvedere@dev`, `sidebar-icons@dev` and `yatu@dev`. dnm does not yet (planned after its 0.6.0 release):
-until a project says so under [Project differences](#project-differences), its `just release --dev` and
-`just publish --dev` do not exist. `scripts/build-num` does not yet read `dev-` tags (see the last rule
-below). A project that adopts it needs a `cask` stage whose throwaway tap holds every cask and the
-allowlist (see the allowlist rule above): belvedere's, sidebar-icons' and yatu's do; dnm's copies only its
-own cask, which is fine while it copies no allowlist.
+**Status (2026-12-13):** all four projects implement the dev track (each says so under
+[Project differences](#project-differences)), and the tap has `belvedere@dev`, `desktop-name-manager@dev`,
+`sidebar-icons@dev` and `yatu@dev`. `scripts/build-num` does not yet read `dev-` tags (see the last rule
+below). Each project's `cask` stage audits in a throwaway tap that holds every cask and the allowlist (see
+the allowlist rule above).
 
 A **published dev build** is signed and notarized like a release and published as a public GitHub
 **pre-release**. What differs from a release:
@@ -331,6 +329,10 @@ The rules are the same everywhere; these are the places a project's stage list o
 
 - **dnm** has a `reinstall` stage after `cask` (it puts the cask back on this Mac) and a gate record per
   release in `specs/005-packaging-and-release/releases/`, which `record` appends to.
+  It implements the [Dev track](#dev-track) (spec 005 `amendment-dev-track.md`): a dev build is stamped
+  `scripts/build-stamp.sh --dev-build <n>` and keeps the release bundle ID, its zip is
+  `desktop-name-manager-<v>-<n>-arm64.zip`, and it has no gate record. Its casks are rendered from templates in
+  `packaging/`. `reinstall` puts back whichever cask the `cask` stage removed, so it never switches a Mac's track.
 - **yatu** builds with `scripts/build.sh`, and its `notarize` stage runs `scripts/notarize.sh` and then
   `scripts/package.sh` (the DMG and `SHA256SUMS`), so one stage covers the app and the image.
   It implements the [Dev track](#dev-track): `scripts/build.sh --release --dev` stamps the bundle's
