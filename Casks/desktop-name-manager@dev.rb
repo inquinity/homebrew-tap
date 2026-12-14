@@ -2,10 +2,10 @@
 # Desktop Name Manager's release stages write this cask; the version is <version>,<build>, so that `brew upgrade` moves
 # from a dev build to the release of the same version.
 cask "desktop-name-manager@dev" do
-  version "0.6.0,109"
-  sha256 "6013a5ff87cf133fd7b6d06592092d8f5f5b3f75f3a615bf8411baf2df960ac9"
+  version "0.6.1,110"
+  sha256 "9e64b29ad6ccdf5560fae41697bceba1e946507f3a5769fac6292987e6455219"
 
-  url "https://github.com/inquinity/desktop-name-manager/releases/download/v#{version.csv.first}/desktop-name-manager-#{version.csv.first}-arm64.zip"
+  url "https://github.com/inquinity/desktop-name-manager/releases/download/dev-#{version.csv.first}-#{version.csv.second}/desktop-name-manager-#{version.csv.first}-#{version.csv.second}-arm64.zip"
   name "Desktop Name Manager"
   desc "Label each Desktop (Space) by stamping its name into the wallpaper (dev builds)"
   homepage "https://github.com/inquinity/desktop-name-manager"
