@@ -2,10 +2,10 @@
 # latest published dev build. Belvedere's release stages write this cask; the version carries the build
 # number so that `brew upgrade` moves from a dev build to the release of the same version.
 cask "belvedere@dev" do
-  version "2.3.0,37"
-  sha256 "279c0572c7801bcbd2a70dd5830a2cfebffbd68ab83fc87602500d8b96466616"
+  version "2.3.1,42"
+  sha256 "4c05d658441de5eb7108a6d3fb589de48312c20e430bb9b0bb0beee6760f8cc3"
 
-  url "https://github.com/inquinity/belvedere/releases/download/v#{version.csv.first}/Belvedere-#{version.csv.first}.dmg"
+  url "https://github.com/inquinity/belvedere/releases/download/dev-#{version.csv.first}-#{version.csv.second}/Belvedere-#{version.csv.first}-#{version.csv.second}.dmg"
   name "Belvedere"
   desc "Hardened Markdown reader with Quick Look previews (dev builds)"
   homepage "https://github.com/inquinity/belvedere"
