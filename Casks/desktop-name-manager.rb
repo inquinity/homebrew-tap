@@ -12,6 +12,9 @@ cask "desktop-name-manager" do
     strategy :github_latest
   end
 
+  # The dev track (desktop-name-manager@dev) installs the same app: a Mac follows one track or the other.
+  conflicts_with cask: "desktop-name-manager@dev"
+
   depends_on arch: :arm64
   depends_on macos: :golden_gate
 
