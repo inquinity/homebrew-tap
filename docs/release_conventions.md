@@ -233,11 +233,16 @@ A **published dev build** is signed and notarized like a release and published a
 On a Mac that should follow the dev track:
 
 ```bash
+brew update
 brew uninstall --cask <cask>
 brew install --cask inquinity/tap/<cask>@dev
 ```
 
-After that, `brew upgrade` brings whichever is newest. Back to releases only:
+`brew update` comes first because Homebrew refreshes its copy of the tap only about once a day, and
+`brew install` does not always refresh it: an install soon after a cask stage can read the previous
+`@dev` cask and install the build before (this happened on 2026-12-14, when `belvedere@dev` installed
+2.3.0 build 37 instead of 2.3.1 build 42). If it does, `brew update` then `brew upgrade --cask
+<cask>@dev` brings the right one. After that, `brew upgrade` brings whichever is newest. Back to releases only:
 `brew uninstall --cask <cask>@dev`, then `brew install --cask inquinity/tap/<cask>`.
 
 ## Dead code

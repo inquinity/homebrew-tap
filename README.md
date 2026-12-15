@@ -18,9 +18,13 @@ as pre-releases on its GitHub Releases page. The `@dev` cask follows whichever i
 release or the latest dev build. Install it instead of the app's release cask, not beside it:
 
 ```sh
+brew update
 brew uninstall --cask belvedere
 brew install --cask inquinity/tap/belvedere@dev
 ```
+
+Run `brew update` first: Homebrew refreshes the tap only about once a day, so without it an install
+soon after a new dev build can get the previous one.
 
 Apps with a dev track: `belvedere`, `desktop-name-manager`, `sidebar-icons`, `yatu`.
 
