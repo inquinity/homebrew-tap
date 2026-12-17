@@ -2,10 +2,10 @@
 # latest published dev build. Sidebar Icons' release stages write this cask; the version carries the build
 # number so that `brew upgrade` moves from a dev build to the release of the same version.
 cask "sidebar-icons@dev" do
-  version "0.5.4,13"
-  sha256 "3192bfa5106d342c3247e9bea914424cc25edb6cd638b59e42c8cdaa6c526b2f"
+  version "0.5.5,16"
+  sha256 "730ce0b0ff5ba37a1bbacbc1908a66207b07b45e950da831768db842c0f6d628"
 
-  url "https://github.com/inquinity/sidebar-icons/releases/download/v#{version.csv.first}/sidebar-icons-#{version.csv.first}.zip"
+  url "https://github.com/inquinity/sidebar-icons/releases/download/dev-#{version.csv.first}-#{version.csv.second}/sidebar-icons-#{version.csv.first}-#{version.csv.second}.zip"
   name "Sidebar Icons"
   desc "Custom icons for folders in the Finder sidebar (dev builds)"
   homepage "https://github.com/inquinity/sidebar-icons"
