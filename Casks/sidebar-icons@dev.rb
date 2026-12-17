@@ -2,8 +2,8 @@
 # latest published dev build. Sidebar Icons' release stages write this cask; the version carries the build
 # number so that `brew upgrade` moves from a dev build to the release of the same version.
 cask "sidebar-icons@dev" do
-  version "0.5.5,16"
-  sha256 "730ce0b0ff5ba37a1bbacbc1908a66207b07b45e950da831768db842c0f6d628"
+  version "0.5.5,18"
+  sha256 "623245c24bbf77b3524b0c0113cdcc0c605bc7caf440d5a5fd79be940e19302d"
 
   url "https://github.com/inquinity/sidebar-icons/releases/download/dev-#{version.csv.first}-#{version.csv.second}/sidebar-icons-#{version.csv.first}-#{version.csv.second}.zip"
   name "Sidebar Icons"
